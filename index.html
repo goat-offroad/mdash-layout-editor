@@ -118,6 +118,14 @@ footer .grow{flex:1}
 #modal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .kbd{font-family:ui-monospace,Consolas,monospace;background:#0c0e12;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
 .hint{color:var(--dim);font-size:12px;line-height:1.45}
+#simBar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:calc(100% - 20px);z-index:5}
+#simBar .simrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center}
+#simBar label{display:flex;align-items:center;gap:5px;color:var(--dim)}
+#simBar input[type=range]{width:90px}
+#simBar .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+#simBar .dim{color:var(--dim);font-size:12px}
+#simBar button[id^=simF_].on{border-color:var(--danger);color:var(--danger)}
+#simRead{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -142,6 +150,7 @@ footer .grow{flex:1}
     <select id="devSel" title="Screen size used for the preview"></select>
     <div class="grow"></div>
     <label title="Preview value: how far each gauge is swept">Preview <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
+    <button id="simBtn" title="Run a simulated engine so the dash comes alive (gauges, labels, warning lights)">▶ Run</button>
     <button id="snapBtn" class="icon on" title="Snap to guides">⌗</button>
     <button id="undoBtn" class="icon" title="Undo (Ctrl+Z)">↶</button>
     <button id="redoBtn" class="icon" title="Redo (Ctrl+Y)">↷</button>
@@ -179,6 +188,23 @@ footer .grow{flex:1}
       <div id="frame"><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div id="alignbar"></div>
       <div id="stageInfo"></div>
+      <div id="simBar">
+        <div class="simrow">
+          <button id="simKey" title="Ignition on/off">Key</button>
+          <button id="simStart" class="primary">Start engine</button>
+          <button id="simAuto" title="Drive automatically: launch, run through the gears, cruise, brake, repeat">Drive cycle</button>
+          <label title="Throttle (or hold Space to rev)">Throttle <input type="range" id="simThr" min="0" max="100" value="0"></label>
+          <button id="simRev" title="Hold to floor it (or hold Space)">Hold to rev</button>
+          <span class="sep"></span>
+          <span class="dim">Faults</span>
+          <button id="simF_overheat">Overheat</button>
+          <button id="simF_lowoil">Low oil pressure</button>
+          <button id="simF_lean">Lean</button>
+          <span class="sep"></span>
+          <button id="simFast" title="Speed up warm-up and cool-down 20×">Fast warm-up</button>
+        </div>
+        <div id="simRead"></div>
+      </div>
     </section>
     <aside id="right"><div id="props"></div></aside>
   </div>
@@ -270,7 +296,7 @@ function parseTune(text, fileName){
 }
 function applyTune(t){
   for(const c of CH.values()){ delete c.tName; delete c.tUnit; }
-  TUNE=t;
+  TUNE=t; if(typeof simKeyCache!=='undefined') simKeyCache.clear();
   if(t) for(const k in t.map){ const c=CH.get(+k); if(!c) continue; const [n,u]=t.map[k];
     if(n){ const base=c.raw.replace(/\s*\{x\}.*$/,'').trim(); c.tName=n; c.tBase=base; }
     if(u!=null && c.rawUnit==='{y}') c.tUnit=u; }
@@ -478,6 +504,11 @@ function sampleText(idx){
   if(idx===10001) return now.toLocaleString([], {dateStyle:'short', timeStyle:'short'});
   if(idx===10002) return now.toLocaleDateString();
   if(idx===10003) return now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  const sv=simValue(idx);
+  if(sv!==undefined){   // live value: lookup tables are keyed by the raw (unscaled) number
+    if(ch && ch.lut && !/^bitfields/.test(ch.lut)){ const t=lutText(ch.lut, sv/(ch.scale||1)); if(t!=null) return t; }
+    return sv.toFixed(decimalsFor(ch));
+  }
   if(!ch) return idx<0?'':'0';
   let mn=ch.min, mx=ch.max; if(!(mx>mn) || mx-mn>60000){ mn=0; mx=100; }
   const v=mn+(mx-mn)*preview;
@@ -489,6 +520,150 @@ function csFormat(v, f){
   const dot=f.indexOf('.'); if(dot<0) return String(Math.round(v));
   const dec=f.slice(dot+1); const max=dec.length, min=(dec.match(/0/g)||[]).length;
   let s=v.toFixed(max); if(max>min){ s=s.replace(new RegExp('0{1,'+(max-min)+'}$'),''); s=s.replace(/\.$/,''); } return s;
+}
+
+/* ====================================================================
+   Engine simulator: drives the preview with believable live data
+   Values are in MTune's usual metric units (°C, kPa, km/h).
+   ==================================================================== */
+const SIM = { open:false, on:false, key:false, mode:'off', crankT:0, auto:false, phase:0, phaseT:0, liftT:0,
+  thrUser:0, thrHold:false, fast:false, faults:{overheat:false, lowoil:false, lean:false},
+  s:{rpm:0,tps:0,map:101,clt:20,oilT:20,iat:24,oilP:0,fuelP:0,batt:12.5,lambda:0,lamT:1,speed:0,gear:0,ign:0,duty:0,egt:20,fuel:62,rpmRate:0,tpsRate:0,transT:20},
+  last:0, raf:0, frameT:0 };
+const IDLE=800, LIMIT=7000, KMH_RPM=[0,118,74,52,40,31,25];   // rpm per km/h in each gear
+// Which simulated signal a channel shows: exact MDash channels first, then by (tune) name.
+const SIM_EXACT={61:'rpm',19:'tps',20:'map',17:'iat',18:'clt',21:'batt',5:'lambda',110:'lambda',111:'lambda',404:'afr',81:'lamT',804:'oilP',805:'oilT',
+  499:'fuelP',247:'fuelT',89:'speed',248:'speed',249:'speed',250:'speed',251:'speed',254:'speed',255:'speed',1249:'speed',803:'speed',90:'gear',985:'gear',268:'gear',
+  60:'ign',64:'duty',1180:'fuel',108:'zero',76:'rpmRate',103:'tpsRate',1217:'pump',1003:'cltP',10000:'speed',10004:'phoneBatt',10005:'conn',10009:'sats',10010:'gpsOk',10006:'test'};
+const SIM_WORDS=[[/(input voltage|freq|pwm|duty|target|error|corr|rate|trim|setpoint|checksum|count|\bactive\b)/i,null],[/fan/i,'fan'],[/oil.*press/i,'oilP'],[/oil.*temp/i,'oilT'],[/fuel.*press/i,'fuelP'],[/fuel.*temp/i,'fuelT'],[/fuel.*level/i,'fuel'],[/(trans|gearbox|diff).*temp/i,'transT'],
+  [/(coolant|water|\bclt\b|\bect\b)/i,'clt'],[/(iat|intake|air temp|charge)/i,'iat'],[/egt|exhaust/i,'egt'],[/(^|\W)(tps|throttle|app\d?|pedal)/i,'tps'],
+  [/lambda/i,'lambda'],[/afr/i,'afr'],[/(boost|manifold|\bmap\b)/i,'map'],[/(speed|vss)/i,'speed'],[/(batt|volt)/i,'batt']];
+const simKeyCache=new Map();
+function simKey(idx){ if(idx==null||idx==='') return null; idx=+idx; if(!(idx>=0)) return null; if(simKeyCache.has(idx)) return simKeyCache.get(idx);
+  let k=SIM_EXACT[idx]||null;
+  if(!k){ const c=CH.get(idx); if(c){ const nm=(c.tName||'')+' '+c.name; if(/^EGT \d/.test(c.raw||'')) k='egt';
+      else if(/^(Keypad|DIN|GPO|PDM|Switch|CAN Switch)/i.test(c.raw||'')) k=/fan/i.test(c.tName||'')?'fan':null;   // buttons and outputs: only fans follow the engine
+      else for(const [re,key] of SIM_WORDS) if(re.test(nm)){ k=key; break; } } }
+  simKeyCache.set(idx,k); return k; }
+function simSignal(k){ const s=SIM.s, run=SIM.mode==='running';
+  switch(k){
+    case 'afr': return s.lambda*14.7; case 'zero': return 0; case 'pump': return SIM.key?1:0; case 'cltP': return run?Math.min(110,(s.clt-20)*1.4):0;
+    case 'fuelT': return 25+(s.clt-20)*0.15; case 'fan': return (s.clt>96||SIM.faults.overheat&&s.clt>100)?100:0;
+    case 'phoneBatt': return 82; case 'conn': return SIM.key?2:0; case 'sats': return 9; case 'gpsOk': return 3;
+    case 'test': return 50+50*Math.sin(performance.now()/900);
+    default: return s[k]; } }
+// The live value of a channel, or undefined when the simulator isn't running or doesn't model it.
+function simValue(idx){ if(!SIM.on) return undefined; const k=simKey(idx); return k?simSignal(k):undefined; }
+function chValue(idx){ const v=simValue(idx); if(v!==undefined) return v; const ch=CH.get(+idx); if(!ch) return 0; let mn=ch.min,mx=ch.max; if(!(mx>mn)||mx-mn>60000){mn=0;mx=100;} return mn+(mx-mn)*preview; }
+
+function simStep(dt){
+  const S=SIM, s=S.s, F=S.faults, ts=S.fast?20:1;
+  const toward=(cur,tgt,rate)=>cur+(tgt-cur)*Math.min(1,dt*rate);
+  // ---- driver ----
+  let thr=S.thrHold?100:S.thrUser, brake=0;
+  if(S.auto && S.mode==='running'){
+    S.phaseT+=dt;
+    const P=[ // [throttle, condition to move on]
+      ()=>[0, S.phaseT>3],                         // idle in neutral
+      ()=>[100, s.gear>=4 && s.rpm>5800],          // launch and pull through the gears
+      ()=>[38, S.phaseT>8],                        // cruise
+      ()=>[0, s.speed<55],                         // lift off, engine braking
+      ()=>[0, s.speed<0.5, 1],                     // brake to a stop
+    ];
+    const [t,next,br]=P[S.phase]();
+    thr=t; brake=br?1:0;
+    if(S.phase===1 && s.gear===0) s.gear=1;
+    if(next){ S.phase=(S.phase+1)%P.length; S.phaseT=0; if(S.phase===0){ s.gear=0; s.speed=0; } }
+    // gear changes
+    if(s.gear>0){
+      if(s.rpm>6000 && s.gear<6 && thr>50){ s.gear++; S.liftT=0.25; }
+      else if(s.gear>1 && s.rpm<1400){ s.gear--; }
+      if(S.liftT>0){ S.liftT-=dt; thr=0; }
+      if(s.speed<3 && thr===0) s.gear=0;
+    }
+  }
+  // ---- engine ----
+  if(S.mode==='cranking'){ S.crankT+=dt; s.rpm=toward(s.rpm,220,6); thr=0; if(S.crankT>1.1) S.mode='running'; }
+  if(S.mode==='off'){ thr=0; s.rpm=toward(s.rpm,0,3); s.gear=0; s.speed=toward(s.speed,0,0.6); }
+  s.tpsRate=(thr-s.tps)/Math.max(dt,1e-3)*0.15; s.tps=toward(s.tps,thr,14);
+  const prevRpm=s.rpm, running=S.mode==='running';
+  if(running){
+    const idle=IDLE+(s.clt<60?(60-s.clt)*8:0);
+    if(s.gear===0){ const tgt=idle+s.tps/100*(LIMIT+200-idle); s.rpm=toward(s.rpm,tgt,tgt>s.rpm?4.5:2.2); }
+    else {
+      const k=KMH_RPM[s.gear], torque=s.rpm<1800?0.6:s.rpm<5200?1:0.85;
+      const acc=(s.tps/100)*13*torque/Math.sqrt(s.gear) - 0.25 - s.speed*s.speed*0.00009 - brake*11 - (s.tps<3?0.8:0);
+      s.speed=Math.max(0,s.speed+acc*dt);
+      s.rpm=Math.max(idle, s.speed*k);
+    }
+    if(s.rpm>LIMIT){ s.rpm=LIMIT-150-Math.random()*250; }   // rev limiter bounce
+    s.rpm+=(Math.random()-0.5)*(s.gear?6:18);
+  } else if(s.gear>0){ s.speed=Math.max(0,s.speed-3*dt); }
+  s.rpmRate=(s.rpm-prevRpm)/Math.max(dt,1e-3);
+  const load=Math.min(1,s.tps/100), rpmF=Math.min(1,s.rpm/LIMIT);
+  // ---- temperatures (fast warm-up multiplies these) ----
+  const cltT=F.overheat?122:running?88+load*4:20;
+  // per-second rates: idle warm-up from cold takes ~5 minutes at x1, ~15 s with fast warm-up
+  const cltRate=F.overheat?0.02:running?(s.clt<cltT?0.006+0.03*(rpmF+load)/2:0.05):0.003;
+  s.clt=toward(s.clt, cltT, cltRate*ts);
+  s.oilT=toward(s.oilT, running?Math.min(130,s.clt+6+load*14):s.clt, 0.012*ts);
+  s.transT=toward(s.transT, running?55+s.speed*0.25:20, 0.005*ts);
+  s.iat=toward(s.iat, running?(s.speed>20?27:34)+load*6:24, 0.08);
+  s.egt=toward(s.egt, running?320+rpmF*420+load*240:20, running?1.2:0.15);
+  // ---- pressures and fuelling ----
+  const visc=1+Math.max(0,(80-s.oilT))/120;
+  s.oilP=toward(s.oilP, running?Math.min(650,(110+s.rpm*0.075)*visc)*(F.lowoil?0.22:1):(S.mode==='cranking'?60:0), 5);
+  s.fuelP=toward(s.fuelP, SIM.key?400:0, 3)+(running?(Math.random()-0.5)*4:0);
+  const decel=running && s.tps<2 && s.rpm>1600;
+  s.map=toward(s.map, running?(decel?22:30+load*71+rpmF*3):(S.mode==='cranking'?92:101), 8);
+  s.lamT=running?(load>0.7?0.86:decel?1.0:(s.clt<50?0.93:1.0)):1;
+  const lamReal=running?(decel?1.9:s.lamT)+(F.lean?0.2:0):0;
+  s.lambda=running?toward(s.lambda||1, lamReal, 3)+(Math.random()-0.5)*0.008:0;
+  s.ign=running?(decel?8:12+rpmF*20-load*10):0;
+  s.duty=running&&!decel?Math.min(95,rpmF*(s.map/100)*90+1.5):0;
+  s.batt=SIM.key?(running?14.1:S.mode==='cranking'?10.3:12.4)+(Math.random()-0.5)*0.04:12.6;
+  if(running) s.fuel=Math.max(0, s.fuel-dt*0.002*(1+load*4));
+}
+function simLoop(){
+  if(!SIM.on){ clearInterval(SIM.raf); SIM.raf=0; return; }
+  const t=performance.now(); let dt=Math.min(1,(t-(SIM.last||t))/1000); SIM.last=t;
+  while(dt>0){ const st=Math.min(0.05,dt); simStep(st); dt-=st; }   // small physics steps even if the tab was throttled
+  if(document.hidden) return;
+  simRedraw(); simReadout();
+}
+function isDynamic(el){ const t=typeOf(el); if(t===3||t===7||t===8||t===9||t===11||t===12) return true;
+  const c=A(el,'SelectedVehicleParamater'); if(c!=null && c!=='' && +c>=0) return true; return elems(el,'DashoItem').some(isDynamic); }
+function simRedraw(){
+  if(drag || !doc) return; const layer=$('#items'); if(!layer) return;
+  const {w,h}=scrSize(); const its=items();
+  its.forEach((el,i)=>{ if(!isDynamic(el)) return; const old=layer.querySelector(`[data-i="${i}"]`); if(!old) return;
+    const d=S('defs'); const ng=drawItem(el,w,h,d,i); ng.prepend(d); old.replaceWith(ng); });
+}
+function simReadout(){ const r=$('#simRead'); if(!r) return; const s=SIM.s;
+  const g=s.gear===0?'N':s.gear; const st={off:SIM.key?'Key on':'Off',cranking:'Cranking…',running:'Running'}[SIM.mode];
+  r.textContent=`${st} · ${Math.round(s.rpm)} rpm · ${Math.round(s.speed)} km/h · gear ${g} · CLT ${s.clt.toFixed(0)}°C · oil ${(s.oilP/100).toFixed(1)} bar`; }
+function simSetOn(on){
+  SIM.on=on; simKeyCache.clear();
+  if(on && !SIM.raf){ SIM.last=0; SIM.raf=setInterval(simLoop, 50); }   // ~20 fps
+  if(!on && doc) renderCanvas();
+  simUI();
+}
+function simUI(){
+  const bar=$('#simBar'); if(!bar) return;
+  bar.style.display=SIM.open?'flex':'none'; $('#simBtn').classList.toggle('on',SIM.open);
+  $('#simKey').classList.toggle('on',SIM.key);
+  $('#simStart').textContent=SIM.mode==='off'?'Start engine':'Stop engine';
+  $('#simAuto').classList.toggle('on',SIM.auto);
+  for(const f in SIM.faults) $('#simF_'+f).classList.toggle('on',SIM.faults[f]);
+  $('#simFast').classList.toggle('on',SIM.fast);
+  $('#simThr').disabled=SIM.auto;
+  simReadout();
+}
+function simToggleOpen(){ SIM.open=!SIM.open; simSetOn(SIM.open); if(doc){ sizeCanvas(); drawOverlay(); } }
+function simStart(){
+  if(SIM.mode!=='off'){ SIM.mode='off'; SIM.auto=false; SIM.phase=0; }
+  else { SIM.key=true; SIM.mode='cranking'; SIM.crankT=0; }
+  simUI();
 }
 
 /* ====================================================================
@@ -586,7 +761,7 @@ function band(f, t0, t1, rIn, rOut){
   const [a,b]=f.pt(t0,rOut), [c,d]=f.pt(t1,rOut), [e,g]=f.pt(t1,rIn), [i,j]=f.pt(t0,rIn);
   return `M${a},${b} A${rOut},${rOut} 0 ${large},${sweep} ${c},${d} L${e},${g} A${rIn},${rIn} 0 ${large},${1-sweep} ${i},${j} Z`;
 }
-function gaugeValue(el){ const mn=parseFloat(A(el,'GaugeSettingsMinValue'))||0, mx=parseFloat(A(el,'GaugeSettingsMaxValue')); return mn+((isFinite(mx)?mx:100)-mn)*preview; }
+function gaugeValue(el){ const sv=simValue(A(el,'SelectedVehicleParamater')); if(sv!==undefined) return sv; const mn=parseFloat(A(el,'GaugeSettingsMinValue'))||0, mx=parseFloat(A(el,'GaugeSettingsMaxValue')); return mn+((isFinite(mx)?mx:100)-mn)*preview; }
 function drawGauge(g, el, w, h, kind){
   const linear = kind==='linear', clock = kind==='clock';
   const val = clock?0:gaugeValue(el);
@@ -655,7 +830,17 @@ function drawGauge(g, el, w, h, kind){
   });
 }
 
-function stateFor(el, idx){ const n=previewState[idx]; return n||1; }
+function condMet(spec){ if(!spec) return false; const [ci,op,val]=spec.split('**'); if(!(+ci>=0)) return false;
+  const v=chValue(ci), x=+val; switch(op){ case '0': return Math.abs(v-x)<1e-6||Math.round(v)===x; case '1': return Math.round(v)!==x; case '2': return v>x; case '3': return v<x; case '4': return v<=x; case '5': return v>=x; } return false; }
+function stateFor(el, idx){
+  if(SIM.on){   // live: the highest-numbered state whose conditions hold wins (an approximation of MDash)
+    let hit=0;
+    for(let n=1;n<=5;n++){ const P='State'+n, rel=+A(el,P+'ABCRelation'); if(!(rel>0)) continue;
+      const a=condMet(A(el,P+'VPConditionDetailsA')), b=condMet(A(el,P+'VPConditionDetailsB')), c=condMet(A(el,P+'VPConditionDetailsC'));
+      const ok=[false,a,a||b,a&&b,a||b||c,a&&b&&c][rel]; if(ok) hit=n; }
+    return hit||1;
+  }
+  const n=previewState[idx]; return n||1; }
 function drawItem(el, pw, ph, defs, idx, nested){
   const r=itemRect(el,pw,ph); const {w,h}=r; const t=typeOf(el);
   const ang=+A(el,'PositionAngle')||0;
@@ -675,7 +860,7 @@ function drawItem(el, pw, ph, defs, idx, nested){
   else if(t===8) drawGauge(g,el,w,h,'linear');
   else if(t===9) drawGauge(g,el,w,h,'clock');
   else if(t===3){
-    const on=preview>0.5; const pad=Math.min(w,h)*0.18; const th=h-2*pad, tw=Math.min(w-2*pad, th*2.2); const x0=(w-tw)/2, y0=pad;
+    const sv=simValue(ch); const on=sv!==undefined?sv>0.5:preview>0.5; const pad=Math.min(w,h)*0.18; const th=h-2*pad, tw=Math.min(w-2*pad, th*2.2); const x0=(w-tw)/2, y0=pad;
     g.append(S('rect',{x:x0,y:y0,width:tw,height:th,rx:th/2,fill:css(A(el,'SliderColor'))||'#888',opacity:on?1:.5}));
     g.append(S('circle',{cx:on?x0+tw-th/2:x0+th/2,cy:y0+th/2,r:th*0.42,fill:css(A(el,'CircleColor'))||'#ccc'}));
   }
@@ -688,7 +873,8 @@ function drawItem(el, pw, ph, defs, idx, nested){
 
 function sizeCanvas(){
   const st=$('#stage'); const {w,h}=scrSize();
-  const k=Math.min((st.clientWidth-60)/w, (st.clientHeight-80)/h);
+  const k=Math.min((st.clientWidth-60)/w, (st.clientHeight-80-(SIM.open?(($('#simBar').offsetHeight||70)+10):0))/h);
+  $('#frame').style.marginBottom=SIM.open?(($('#simBar').offsetHeight||70)+10)+'px':'';
   view.k=k; const svg=$('#cv'); svg.style.width=(w*k)+'px'; svg.style.height=(h*k)+'px';
 }
 function renderCanvas(){
@@ -1185,6 +1371,7 @@ document.addEventListener('keydown',(e)=>{
   if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); exportMecu(); return; }
   if(mod && e.key.toLowerCase()==='o'){ e.preventDefault(); $('#openBtn').click(); return; }
   if(typing) return;
+  if(e.code==='Space' && SIM.open){ e.preventDefault(); SIM.thrHold=true; return; }
   if(mod && e.key.toLowerCase()==='z' && !e.shiftKey){ e.preventDefault(); undo(); return; }
   if(mod && (e.key.toLowerCase()==='y' || (e.key.toLowerCase()==='z'&&e.shiftKey))){ e.preventDefault(); redo(); return; }
   if(mod && e.key.toLowerCase()==='c'){ copySel(); return; }
@@ -1223,6 +1410,15 @@ function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; con
   $('#snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; $('#snapBtn').classList.toggle('on',snapOn); status(snapOn?'Snapping on':'Snapping off (hold Shift while dragging to bypass temporarily)'); });
   $('#undoBtn').addEventListener('click',undo); $('#redoBtn').addEventListener('click',redo);
   $('#helpBtn').addEventListener('click',showHelp);
+  $('#simBtn').addEventListener('click',simToggleOpen);
+  $('#simKey').addEventListener('click',()=>{ SIM.key=!SIM.key; if(!SIM.key){ SIM.mode='off'; SIM.auto=false; SIM.phase=0; } simUI(); });
+  $('#simStart').addEventListener('click',simStart);
+  $('#simAuto').addEventListener('click',()=>{ SIM.auto=!SIM.auto; SIM.phase=0; SIM.phaseT=0; if(SIM.auto && SIM.mode==='off'){ SIM.key=true; SIM.mode='cranking'; SIM.crankT=0; } if(!SIM.auto){ SIM.s.gear=0; } simUI(); });
+  $('#simThr').addEventListener('input',()=>{ SIM.thrUser=+$('#simThr').value; });
+  const rev=$('#simRev'); rev.addEventListener('pointerdown',()=>{ SIM.thrHold=true; }); for(const ev of ['pointerup','pointerleave','pointercancel']) rev.addEventListener(ev,()=>{ SIM.thrHold=false; });
+  for(const f of Object.keys(SIM.faults)) $('#simF_'+f).addEventListener('click',()=>{ SIM.faults[f]=!SIM.faults[f]; simUI(); });
+  $('#simFast').addEventListener('click',()=>{ SIM.fast=!SIM.fast; simUI(); });
+  document.addEventListener('keyup',e=>{ if(e.code==='Space') SIM.thrHold=false; });
   $('#scrAdd').addEventListener('click',()=>addScreen(false)); $('#scrDup').addEventListener('click',()=>addScreen(true));
   $('#scrDel').addEventListener('click',delScreen); $('#scrUp').addEventListener('click',()=>moveScreen(-1)); $('#scrDown').addEventListener('click',()=>moveScreen(1));
   $('#zUp').addEventListener('click',()=>zMove(1)); $('#zDown').addEventListener('click',()=>zMove(-1));
@@ -1249,6 +1445,7 @@ function showHelp(){
   <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1dp (Shift = 10dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across screens) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
   <p><b>MDash data:</b> the channel list and built-in templates come from your own copy of the MDash Android app. Click <b>Load MDash APK</b> (or drop the .apk on the page) once, and again whenever MDash updates.</p>
   <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top, and labels preview with your names and units. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
+  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. Common channels (RPM, temperatures, pressures, lambda, speed, gear…) and tune names such as "Fuel press" are simulated; anything else keeps the Preview slider's value.</p>
   <p><b>Sizes:</b> each value keeps its unit. dp scales with screen density; %W/%H scale with the screen (or with the widget, for parts inside it). Pick the device that matches your phone so the preview is to scale.</p>
   <p><b>Preview:</b> the canvas draws gauges from the same settings MDash uses, but it's an approximation: check the result on the phone. "MDash image" boxes are pictures built into the app that the editor can't show.</p>
   <p class="hint">Your work autosaves in this browser. Use Save .mecu to keep a real copy.</p>`, [['Got it',null,true]]);

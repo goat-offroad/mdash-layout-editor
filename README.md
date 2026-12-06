@@ -12,6 +12,7 @@ A drag-and-drop dashboard designer for **MDash**, the phone app for MaxxECU engi
 - Lets you drag widgets, with snap guides, resize handles, multi-select, and align and distribute tools. Undo and redo are included.
 - Has a channel picker with search across all of MDash's ECU channels. You can also make widgets change on conditions, e.g. turn red when oil pressure is below 1.5 bar.
 - **Your car's own names:** load your MTune file (`.MaxxECU-save`), and the picker lists your inputs and outputs by the names you gave them in the tune, e.g. "OilFan" instead of "GPO out 25".
+- **Run mode:** a simulated engine brings the dash to life before it ever goes in the car. You can turn the key, start the engine, blip the throttle, or let the drive cycle launch through the gears. Fault buttons (overheat, low oil pressure, lean) let you check that your warning lights trigger.
 - Has landscape and portrait screens, several screens per layout, and custom images.
 - Opens and edits layouts you've exported from MDash. Attributes the editor doesn't know about are kept exactly as they were.
 - Autosaves in your browser. Nothing is uploaded anywhere: all files are read on your own computer.
