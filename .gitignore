@@ -1,0 +1,20 @@
+# Never commit files from the MDash app or MTune
+*.apk
+*.dll
+*.blob
+rtdata*.json
+*.MaxxECU-save
+*.maxxecu-save
+
+# Layout files: built-in MDash themes and personal layouts stay out unless you add one on purpose (git add -f)
+*.mecu
+
+# Private bundled builds and research
+MDash Layout Editor.html
+research/
+data/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

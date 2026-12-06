@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MDash Layout Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a; --text:#e6e8ee; --dim:#8b93a5;
+  --accent:#3fa7ff; --accent2:#ffb020; --danger:#ff5a5a; --ok:#3ddc84;
+  --r:6px; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:13px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:5px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#3b4252;background:#232835}
+button.primary{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button.icon{padding:4px 7px;min-width:28px}
+button:disabled{opacity:.4;cursor:default}
+button.on{border-color:var(--accent);color:var(--accent)}
+select,input[type=text],input[type=number]{background:#0c0e12;border:1px solid var(--line);border-radius:var(--r);padding:4px 6px;min-width:0}
+input[type=number]{width:100%}
+input:focus,select:focus{outline:1px solid var(--accent);border-color:var(--accent)}
+#app{display:grid;grid-template-rows:46px 1fr 24px;height:100%}
+header{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .brand{font-weight:700;letter-spacing:.3px;margin-right:6px}
+header .brand span{color:var(--accent)}
+header .sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+header .grow{flex:1}
+header label{color:var(--dim);display:flex;align-items:center;gap:6px}
+#themeName{width:150px}
+#main{display:grid;grid-template-columns:250px minmax(0,1fr) 350px;min-height:0}
+#right{overflow-x:hidden}
+aside{background:var(--panel);overflow:auto;min-height:0}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+.sec{border-bottom:1px solid var(--line);padding:10px}
+.sec h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.sec h3 .grow{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1;background:transparent}
+.seg button.on{background:var(--accent);color:#04121f}
+.list{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.row{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:var(--r);cursor:pointer;border:1px solid transparent}
+.row:hover{background:var(--panel2)}
+.row.sel{background:#17324d;border-color:#245c8f}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .sub{color:var(--dim);font-size:11px}
+.tools{display:flex;gap:4px;flex-wrap:wrap}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.palette button{text-align:left;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#stage{position:relative;overflow:hidden;background:
+  radial-gradient(circle at 50% 40%,#1a1e27 0,#0d0f13 70%);display:flex;align-items:center;justify-content:center;min-width:0}
+#frame{position:relative;border-radius:14px;box-shadow:0 0 0 8px #050608,0 0 0 9px #2a2f3a,0 20px 60px rgba(0,0,0,.6);background:#000}
+#cv{display:block;border-radius:14px;user-select:none;touch-action:none}
+#cv .item{cursor:move}
+#stageInfo{position:absolute;left:12px;bottom:10px;color:var(--dim);font-size:12px;pointer-events:none}
+#alignbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px}
+#alignbar:empty{display:none}
+#right .empty{color:var(--dim);padding:16px;line-height:1.5}
+details{border-bottom:1px solid var(--line)}
+details>summary{list-style:none;cursor:pointer;padding:9px 10px;font-weight:600;display:flex;align-items:center;gap:6px;user-select:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"\25B8";color:var(--dim);font-size:10px;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+details>summary .tag{margin-left:auto;font-weight:400;font-size:11px;color:var(--dim)}
+details>summary .tag.off{color:#6b7385}
+.fields{padding:2px 10px 10px;display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 8px;align-items:center}
+.fields>*{min-width:0}
+.fields select{width:100%}
+.fields>label{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fields .full{grid-column:1/-1}
+.lenf{display:flex;gap:4px}
+.lenf input{flex:1}
+.lenf select{width:62px;padding:4px 2px}
+.colf{display:flex;gap:4px;align-items:center}
+.colf input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.colf input[type=range]{flex:1;min-width:40px}
+.colf .pct{width:34px;color:var(--dim);font-size:11px;text-align:right}
+.chbtn{width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.condf{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;gap:4px}
+.condf select{padding:4px 2px}
+.imgf{display:flex;gap:4px}
+.imgf select{flex:1;min-width:0}
+.lenf input,.colf input[type=range]{min-width:0}
+.raw{padding:6px 10px 10px}
+.raw input[type=text]{width:100%}
+.raw table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11.5px}
+.raw td{padding:2px 3px;border-bottom:1px solid #20242d;vertical-align:middle}
+.raw td:first-child{color:var(--dim);width:48%;word-break:break-all}
+.raw td input{width:100%;padding:2px 4px;font-size:11.5px}
+.imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.imgs .im{position:relative;background:#0c0e12 repeating-conic-gradient(#14171d 0 25%,#0c0e12 0 50%) 0 0/12px 12px;border:1px solid var(--line);border-radius:6px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.imgs .im img{max-width:90%;max-height:90%}
+.imgs .im button{position:absolute;top:2px;right:2px;padding:0 5px;font-size:11px;display:none}
+.imgs .im:hover button{display:block}
+.imgs .im .n{position:absolute;bottom:0;left:0;right:0;font-size:9px;background:rgba(0,0,0,.6);padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer{display:flex;align-items:center;gap:14px;padding:0 10px;background:var(--panel);border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+footer .grow{flex:1}
+#pop{position:fixed;z-index:50;background:var(--panel);border:1px solid #3b4252;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.6);width:360px;max-height:70vh;display:none;flex-direction:column}
+#pop.show{display:flex}
+#pop input{margin:8px;}
+#pop .opts{overflow:auto;padding:0 6px 8px}
+#pop .grp{color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:.6px;padding:8px 6px 3px}
+#pop .opt{padding:4px 6px;border-radius:5px;cursor:pointer;display:flex;gap:8px}
+#pop .opt:hover,#pop .opt.hl{background:#17324d}
+#pop .opt .ix{color:var(--dim);width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#pop .opt .u{color:var(--dim);margin-left:auto}
+#toast{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);background:#22314a;border:1px solid #2f4b74;padding:8px 14px;border-radius:8px;display:none;z-index:60}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:70}
+#modal.show{display:flex}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;width:440px;max-width:92vw}
+#modal .box h2{margin:0 0 10px;font-size:16px}
+#modal .box p{color:var(--dim);line-height:1.5;margin:6px 0}
+#modal .box .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#modal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.kbd{font-family:ui-monospace,Consolas,monospace;background:#0c0e12;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+.hint{color:var(--dim);font-size:12px;line-height:1.45}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">MDash <span>Layout Editor</span></div>
+    <div class="sep"></div>
+    <select id="newSel" title="Start a new layout from a template">
+      <option value="">New from…</option>
+    </select>
+    <button id="openBtn" title="Open a .mecu file (Ctrl+O)">Open</button>
+    <button id="saveBtn" class="primary" title="Download .mecu (Ctrl+S)">Save .mecu</button>
+    <button id="tuneBtn">Import tune</button>
+    <button id="apkBtn">Load MDash APK</button>
+    <div class="sep"></div>
+    <label>Name <input type="text" id="themeName"></label>
+    <div class="sep"></div>
+    <div class="seg" id="orientSeg">
+      <button data-o="LandscapeScreens" class="on">Landscape</button>
+      <button data-o="PortraitScreens">Portrait</button>
+    </div>
+    <select id="devSel" title="Screen size used for the preview"></select>
+    <div class="grow"></div>
+    <label title="Preview value: how far each gauge is swept">Preview <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
+    <button id="snapBtn" class="icon on" title="Snap to guides">⌗</button>
+    <button id="undoBtn" class="icon" title="Undo (Ctrl+Z)">↶</button>
+    <button id="redoBtn" class="icon" title="Redo (Ctrl+Y)">↷</button>
+    <button id="helpBtn" class="icon" title="Help">?</button>
+  </header>
+  <div id="main">
+    <aside id="left">
+      <div class="sec">
+        <h3>Screens <span class="grow"></span>
+          <button class="icon" id="scrAdd" title="Add empty screen">＋</button>
+          <button class="icon" id="scrDup" title="Duplicate screen">⧉</button>
+          <button class="icon" id="scrUp" title="Move up">↑</button>
+          <button class="icon" id="scrDown" title="Move down">↓</button>
+          <button class="icon" id="scrDel" title="Delete screen">✕</button>
+        </h3>
+        <div class="list" id="scrList"></div>
+      </div>
+      <div class="sec">
+        <h3>Add widget</h3>
+        <div class="palette" id="palette"></div>
+      </div>
+      <div class="sec">
+        <h3>Layers <span class="grow"></span>
+          <button class="icon" id="zUp" title="Bring forward">↑</button>
+          <button class="icon" id="zDown" title="Send backward">↓</button>
+        </h3>
+        <div class="list" id="layers"></div>
+      </div>
+      <div class="sec">
+        <h3>Images <span class="grow"></span><button class="icon" id="imgAdd" title="Add image (PNG/JPG)">＋</button></h3>
+        <div class="imgs" id="imgList"></div>
+      </div>
+    </aside>
+    <section id="stage">
+      <div id="frame"><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <div id="alignbar"></div>
+      <div id="stageInfo"></div>
+    </section>
+    <aside id="right"><div id="props"></div></aside>
+  </div>
+  <footer><span id="status">Ready</span><span class="grow"></span><span id="selInfo"></span><span id="devInfo"></span></footer>
+</div>
+<div id="pop"><input type="text" id="popSearch" placeholder="Search channels… (name, number or unit)"><div class="opts" id="popOpts"></div></div>
+<div id="toast"></div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<input type="file" id="fileIn" accept=".mecu,.xml,text/xml" hidden>
+<input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+<input type="file" id="tuneIn" accept=".MaxxECU-save,.maxxecu-save,.xml" hidden>
+<input type="file" id="apkIn" accept=".apk,.json" hidden>
+
+<script>/*__DATA__*/</script>
+<script>
+'use strict';
+/* ====================================================================
+   Data
+   ==================================================================== */
+// DATA = MDash's own channel list and built-in themes. A private build embeds them (build.ps1);
+// the public build ships without them and reads them from the user's own copy of the MDash APK.
+let DATA = window.MECU_DATA || {themes:{}, channels:[]};
+const CH = new Map();
+let CH_LIST = [];
+function setData(d){
+  DATA = d; CH.clear();
+  for (const c of DATA.channels) {
+    CH.set(c[0], {i:c[0], raw:String(c[1]), rawUnit:c[2]||'', name:String(c[1]).replace(/\s*\{x\}/g,'').trim(), unit:c[2]==='{y}'?'':(c[2]||''),
+      min:+c[3], max:+c[4], grp:c[5]||'Other', lut:c[6]||'', scale:+c[7]||1});
+  }
+  [[10000,'GPS Speed','km/h',0,250],[10001,'Date Time','',0,0],[10002,'Date','',0,0],[10003,'Time','',0,0],
+   [10004,'Phone battery','%',0,100],[10005,'ECU Connection','',0,2],[10006,'Test Gauge','',0,100],
+   [10007,'FPS','',0,60],[10008,'DPS','',0,60],[10009,'GPS Satellites','',0,20],[10010,'GPS Status','',0,3]]
+   .forEach(([i,n,u,mn,mx])=>CH.set(i,{i,name:n,unit:u,min:mn,max:mx,grp:'Phone / MDash',lut:'',scale:1}));
+  CH.get(10005).lut='0=Disconnected;1=Connecting;2=Connected';
+  CH_LIST = [...CH.values()].sort((a,b)=>a.grp===b.grp?a.i-b.i:(a.grp==='Phone / MDash'?-1:b.grp==='Phone / MDash'?1:a.grp.localeCompare(b.grp)));
+}
+setData(DATA);
+const hasMdashData = () => DATA.channels.length > 0;
+function chName(i){ i=+i; if(i<0||isNaN(i)) return '— none —'; const c=CH.get(i); return c?(c.tName||c.name):('#'+i); }
+function chUnit(i){ const c=CH.get(+i); return c?(c.tUnit!=null?c.tUnit:c.unit):''; }
+
+/* ---------- MTune save import: your car's own input/output names ---------- */
+// Each rule maps an MDash channel name (with its {x} placeholder) to the tune settings holding the name and unit.
+const TUNE_RULES = [
+  [/^User AIN(\d+) \{x\}$/, m=>[`USERAIN ${m[1]} Name`, `USERAIN ${m[1]} Unit`]],
+  [/^AIN (\d+) Active \{x\}$/, m=>[`USERAIN ${m[1]} Name`, null, ' active']],
+  [/^AIN on TPS in \{x\}$/, m=>['TPS AIN 1 Name', 'TPS AIN 1 Unit']],
+  [/^CAN Temp(\d+) \{x\}$/, m=>[`CANTEMP ${m[1]} Name`, `CANTEMP ${m[1]} Unit`]],
+  [/^CAN AIN(\d+) \{x\}$/, m=>[`CANAIN ${m[1]} Name`, `CANAIN ${m[1]} Unit`]],
+  [/^E-throttle Mod AIN(\d+) \{x\}$/, m=>[`EThrottleModAIN ${m[1]} Name`, `EThrottleModAIN ${m[1]} Unit`]],
+  [/^User CAN(\d+) \{x\}$/, m=>[`CANInVal ${m[1]} TextName`, `CANInVal ${m[1]} TextUnit`]],
+  [/^Extra Ignition Table (\d+) \{x\}$/, m=>[`ExtraIgnTable ${m[1]} TextName`]],
+  [/^Extra Fuel Table (\d+) \{x\}$/, m=>[`ExtraFuelTable ${m[1]} TextName`]],
+  [/^User table (\d+) \{x\}$/, m=>[`UserTable${m[1]} TextName`, `UserTable${m[1]} TextUnit`]],
+  [/^EGT (\d+) \{x\}$/, m=>[`EGT ${m[1]} UserName`]],
+  [/^DIN (\d+) Active \{x\}$/, m=>[`DIN ${m[1]} TextName`]],
+  [/^Pulse (\d+) Active \{x\}$/, m=>[`Pulse ${m[1]} TextName`]],
+  [/^Timer (\d+) \{x\}$/, m=>[`Timer ${m[1]} Textname`]],
+  [/^Counter (\d+) \{x\}$/, m=>[`Counter${m[1]} TextName`]],
+  [/^Multiposition Switch (\d+) \{x\}$/, m=>[`SwitchMultiplex ${m[1]} TextName`]],
+  [/^BT Switch (\d+) \{x\}$/, m=>[`BT Switch Textname ${m[1]}`]],
+  [/^GPO out (\d+) \{x\}$/, m=>[`GPO ${m[1]} Textname`]],
+  [/^Keypad (\d+) Button (\d+) \{x\} State$/, m=>[`Keypad${m[1]} ${m[2]} TextName`]],
+  [/^PDM(\d) Out (\d+) \{x\} (Voltage|Current|State)$/, m=>[`PDM${m[1]} GPO ${m[2]} Textname`, null, ' '+m[3].toLowerCase()]],
+  [/^PDM(\d) User CAN(\d+) \{x\}$/, m=>[`PDM${m[1]} CANInVal ${m[2]} TextName`, `PDM${m[1]} CANInVal ${m[2]} TextUnit`]],
+  [/^PDM(\d) Counter (\d+) \{x\}$/, m=>[`PDM${m[1]} Counter${m[2]} TextName`]],
+  [/^SENT(\d) CH(\d) \{x\}$/, m=>[`SENT${m[1]} CH${m[2]} UserName`, `SENT${m[1]} CH${m[2]} UserUnit`]],
+  [/^Math (\d+) \{x\}$/, m=>[`Math ${m[1]} TextName`, `Math ${m[1]} TextUnit`]],
+  [/^Rate of change (\d+) \{x\}$/, m=>[`RateOfChange ${m[1]} TextName`, `RateOfChange ${m[1]} TextUnit`]],
+];
+const DEFAULT_TUNE_NAME = /^(User \d+|tempsensor|Pressuresensor)$/i;
+let TUNE = null;   // {file, ecu, fw, edited, map:{idx:[name,unit]}}
+function parseTune(text, fileName){
+  const xml=text.replace(/^﻿?\s*<\?xml[^>]*\?>/,'');
+  const d=new DOMParser().parseFromString(xml,'application/xml');
+  if(d.getElementsByTagName('parsererror').length || d.documentElement.tagName!=='MaxxECUSettingsFile') throw new Error('That is not a MaxxECU tune file (.MaxxECU-save).');
+  const kv=new Map(); for(const it of d.getElementsByTagName('ECUSettingsItem')) kv.set(it.getAttribute('name'), it.textContent);
+  const fi=d.getElementsByTagName('Fileinfo')[0]; const get=t=>fi&&fi.getElementsByTagName(t)[0]?fi.getElementsByTagName(t)[0].textContent:'';
+  const map={};
+  for(const c of CH.values()){
+    for(const [re,fn] of TUNE_RULES){ const m=re.exec(c.raw); if(!m) continue;
+      const [nk,uk,suffix]=fn(m); const nm=(kv.get(nk)||'').trim(); const un=uk?(kv.get(uk)||'').trim():null;
+      if(nm && !DEFAULT_TUNE_NAME.test(nm)) map[c.i]=[nm+(suffix||''), un];
+      else if(un && c.rawUnit==='{y}') map[c.i]=[null, un];
+      break; }
+  }
+  return {file:fileName, ecu:get('EcuHWType'), fw:get('ECUFWVersion'), edited:get('Edittime'), map};
+}
+function applyTune(t){
+  for(const c of CH.values()){ delete c.tName; delete c.tUnit; }
+  TUNE=t;
+  if(t) for(const k in t.map){ const c=CH.get(+k); if(!c) continue; const [n,u]=t.map[k];
+    if(n){ const base=c.raw.replace(/\s*\{x\}.*$/,'').trim(); c.tName=n; c.tBase=base; }
+    if(u!=null && c.rawUnit==='{y}') c.tUnit=u; }
+  updateTuneChip();
+}
+function updateTuneChip(){ const b=$('#tuneBtn'); if(!b) return;
+  if(TUNE){ const n=Object.values(TUNE.map).filter(v=>v[0]).length; b.textContent=`Tune: ${n} names`; b.title=`${TUNE.file}\n${TUNE.ecu} · firmware ${TUNE.fw} · saved ${TUNE.edited}\nClick to load a different tune, Shift-click to remove.`; b.classList.add('on'); }
+  else { b.textContent='Import tune'; b.title='Load your MTune file (.MaxxECU-save) so channels show your car\'s own input/output names'; b.classList.remove('on'); } }
+function importTuneFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ const t=parseTune(String(fr.result), f.name); applyTune(t); localStorage.setItem('mecu.tune', JSON.stringify(t)); if(doc) renderAll(); const n=Object.values(t.map).filter(v=>v[0]).length; toast(`Loaded ${n} channel names from ${f.name}`); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
+
+/* ---------- MDash's own data, read from the user's copy of the MDash APK ---------- */
+// rtdata.json (the channel list) is a plain zip entry. The built-in themes are XML strings inside
+// maxxecu.mdash.dll, which sits LZ4-compressed in assemblies/assemblies.blob (Xamarin "XABA" store).
+function zipIndex(buf){
+  const dv=new DataView(buf); let e=buf.byteLength-22;
+  while(e>=0 && dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error('That file is not an APK.');
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const td=new TextDecoder(); const out={};
+  for(let k=0;k<n && dv.getUint32(p,true)===0x02014b50;k++){
+    const nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true);
+    out[td.decode(new Uint8Array(buf,p+46,nl))]={method:dv.getUint16(p+10,true), csize:dv.getUint32(p+20,true), lho:dv.getUint32(p+42,true)};
+    p+=46+nl+xl+cl;
+  }
+  return out;
+}
+async function zipRead(buf, ent){
+  const dv=new DataView(buf), p=ent.lho;
+  const data=new Uint8Array(buf, p+30+dv.getUint16(p+26,true)+dv.getUint16(p+28,true), ent.csize);
+  if(ent.method===0) return data;
+  if(ent.method!==8) throw new Error('Unsupported compression in the APK.');
+  return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+function lz4(s, start, usize){
+  const d=new Uint8Array(usize); let i=start, o=0; const n=s.length;
+  while(i<n){
+    const tok=s[i++]; let ll=tok>>4;
+    if(ll===15){ let b; do{ b=s[i++]; ll+=b; }while(b===255); }
+    d.set(s.subarray(i,i+ll),o); i+=ll; o+=ll;
+    if(i>=n || o>=usize) break;
+    const off=s[i]|(s[i+1]<<8); i+=2;
+    let ml=tok&15; if(ml===15){ let b; do{ b=s[i++]; ml+=b; }while(b===255); }
+    ml+=4; const st=o-off; for(let k=0;k<ml;k++) d[o++]=d[st+k];
+  }
+  return d;
+}
+function blobAssembly(blob, idx){
+  const dv=new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
+  const p=20+idx*24, off=dv.getUint32(p,true), size=dv.getUint32(p+4,true);
+  const raw=blob.subarray(off, off+size);
+  if(raw[0]===0x58 && raw[1]===0x41 && raw[2]===0x4C && raw[3]===0x5A) return lz4(raw, 12, new DataView(raw.buffer, raw.byteOffset).getUint32(8,true));
+  return raw;
+}
+function userStrings(b){   // the #US heap of a .NET assembly: every string literal in its code
+  const dv=new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let root=-1; for(let i=0;i<b.length-4;i++) if(b[i]===0x42&&b[i+1]===0x53&&b[i+2]===0x4A&&b[i+3]===0x42){ root=i; break; }
+  if(root<0) return [];
+  let p=root+16+dv.getUint32(root+12,true)+2; const ns=dv.getUint16(p,true); p+=2;
+  let us=0, size=0;
+  for(let s=0;s<ns;s++){ const off=dv.getUint32(p,true), sz=dv.getUint32(p+4,true); p+=8; let name=''; while(b[p]) name+=String.fromCharCode(b[p++]); p=(p+4)&~3; if(name==='#US'){ us=root+off; size=sz; } }
+  const td=new TextDecoder('utf-16le'), out=[]; let q=us+1; const end=us+size;
+  while(q<end){ const c=b[q]; let len;
+    if(!(c&0x80)){ len=c; q+=1; } else if((c&0xC0)===0x80){ len=((c&0x3F)<<8)|b[q+1]; q+=2; } else { len=((c&0x1F)<<24)|(b[q+1]<<16)|(b[q+2]<<8)|b[q+3]; q+=4; }
+    if(len>1) out.push(td.decode(b.subarray(q,q+len-1))); q+=len; }
+  return out;
+}
+async function readMdashApk(buf){
+  const z=zipIndex(buf);
+  if(!z['assets/rtdata.json']) throw new Error('No MDash channel list in that APK. Is it the MaxxECU MDash app?');
+  const rt=JSON.parse(new TextDecoder().decode(await zipRead(buf, z['assets/rtdata.json'])).replace(/^﻿/,''));
+  const channels=rtChannels(rt), themes={};
+  if(z['assemblies/assemblies.blob']){
+    const blob=await zipRead(buf, z['assemblies/assemblies.blob']);
+    let idxs=[];
+    if(z['assemblies/assemblies.manifest']){
+      const man=new TextDecoder().decode(await zipRead(buf, z['assemblies/assemblies.manifest']));
+      for(const line of man.split('\n')){ const f=line.trim().split(/\s+/); if(/^0x/.test(f[0]) && /mdash/i.test(f[f.length-1])) idxs.push(parseInt(f[3],10)); }
+    }
+    if(!idxs.length){ const n=new DataView(blob.buffer, blob.byteOffset).getUint32(8,true); idxs=[...Array(n).keys()]; }
+    for(const i of idxs){
+      for(const s of userStrings(blobAssembly(blob,i))){ if(!s.includes('<MDashTheme')) continue;
+        const m=/<MDashTheme Name="([^"]*)"/.exec(s); const name=(m?m[1]:'Theme').replace(/[^\w\- ]/g,'')||'Theme'; themes[name]=s; }
+      if(Object.keys(themes).length) break;
+    }
+  }
+  return {version:String(rt.Version||''), channels, themes};
+}
+function rtChannels(rt){
+  const groups={}; for(const g of rt.rtdataGroups||[]) groups[g.GroupID]=g.GroupName;
+  return (rt.rtdata||[]).map(c=>[+c.Index, String(c.Name), String(c.Unit??''), +c.MinValue, +c.MaxValue, groups[c.Group]||'Other', String(c.lookupTableStr??''), +c.Scale||1]);
+}
+// The extracted data (a few MB) is kept in IndexedDB so the APK only has to be loaded once per browser.
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('mecu-editor',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const r=db.transaction('kv').objectStore('kv').get(k); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+async function importMdashFile(f){
+  status('Reading '+f.name+'…');
+  try{
+    let d;
+    if(/\.json$/i.test(f.name)){ const rt=JSON.parse((await f.text()).replace(/^﻿/,'')); d={version:String(rt.Version||''), channels:rtChannels(rt), themes:DATA.themes}; }
+    else d=await readMdashApk(await f.arrayBuffer());
+    if(!d.channels.length) throw new Error('No channels found in '+f.name+'.');
+    setData(d); if(TUNE) applyTune(TUNE); fillNewSel(); updateApkBtn();
+    try{ await idbSet('mdash', d); }catch(e){ console.warn('Could not keep MDash data in this browser', e); }
+    const nt=Object.keys(d.themes).length;
+    toast(`Loaded ${d.channels.length} channels${nt?` and ${nt} built-in themes`:''} from ${f.name}`);
+    if(!doc && nt) newFromTemplate(d.themes['Theme 1']?'Theme 1':Object.keys(d.themes)[0]);
+    else if(doc) renderAll();
+    $('#modal').classList.remove('show');
+  }catch(e){ console.error(e); toast(e.message||String(e)); }
+}
+function updateApkBtn(){ const b=$('#apkBtn'); if(!b) return;
+  if(hasMdashData()){ b.textContent='MDash data ✓'; b.title=`${DATA.channels.length} channels, ${Object.keys(DATA.themes).length} themes${DATA.version?` (MDash data version ${DATA.version})`:''}. Click to load a newer MDash APK.`; b.classList.add('on'); }
+  else { b.textContent='Load MDash APK'; b.title='Load your copy of the MDash Android app (.apk) to get the ECU channel list and built-in themes'; b.classList.remove('on'); } }
+function showWelcome(){
+  modal(`<h2>Welcome</h2>
+  <p>This editor builds dashboard layouts for <b>MDash</b>, the MaxxECU phone app. It doesn't ship any of MaxxECU's files, so it needs to read the channel list and built-in themes from <b>your own copy of the MDash app</b> (the Android <b>.apk</b> file).</p>
+  <p>Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
+  <p class="hint">No APK? You can still open a layout you exported from MDash (.mecu), but channels will show as numbers.</p>`,
+  [['Later',null],['Open a .mecu…',()=>{ $('#openBtn').click(); }],['Load MDash APK…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
+}
+
+const TYPE_NAMES = {'-1':'Screen',0:'Board',1:'Item',2:'Label',3:'Switch',4:'Image',5:'Settings Button',6:'Launcher Button',
+  7:'Circular Gauge',8:'Linear Gauge',9:'Analog Clock',10:'Graph',11:'State Image',12:'State Image Button'};
+const OPS = [['0','='],['1','≠'],['2','>'],['3','<'],['4','≤'],['5','≥']];
+const ABC = [['-1','Off'],['0','Off'],['1','A'],['2','A or B'],['3','A and B'],['4','A or B or C'],['5','A and B and C']];
+const DEVICES = [
+  {id:'p20', name:'Phone 20:9 — 2400×1080 @3x', w:2400, h:1080, d:3},
+  {id:'p195', name:'Phone 19.5:9 — 2340×1080 @2.625x', w:2340, h:1080, d:2.625},
+  {id:'p16', name:'Phone 16:9 — 1920×1080 @3x', w:1920, h:1080, d:3},
+  {id:'t10', name:'Tablet 10" — 1920×1200 @1.5x', w:1920, h:1200, d:1.5},
+  {id:'t8', name:'Tablet 8" — 1920×1200 @2x', w:1920, h:1200, d:2},
+  {id:'hu', name:'Head unit 7" — 1024×600 @1x', w:1024, h:600, d:1},
+  {id:'custom', name:'Custom…', w:2400, h:1080, d:3},
+];
+const IMG_PREFIX = 'local:content://com.android.externalstorage.documents/document/home%3Amecu-editor%2F';
+
+/* ====================================================================
+   State
+   ==================================================================== */
+let doc = null;            // XMLDocument of the theme
+let orient = 'LandscapeScreens';
+let scrIdx = 0;
+let sel = [];              // indices of selected items in current screen
+let dev = Object.assign({}, DEVICES[0]);
+let preview = 0.65;
+let snapOn = true;
+let previewState = {};     // item index -> state number to preview
+let clipboard = [];
+const undoStack = [], redoStack = [];
+const imgCache = new Map();
+let view = {k:1};          // canvas scale (css px per device px)
+
+const $ = (q, r=document) => r.querySelector(q);
+const SVGNS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs, text){ const e=document.createElementNS(SVGNS, tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v!=null&&v!==false) e.setAttribute(k, v); } if(text!=null) e.textContent=text; return e; }
+function H(tag, attrs, ...kids){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v==null||v===false) continue; if(k.startsWith('on')) e.addEventListener(k.slice(2), v); else if(k==='class') e.className=v; else if(k==='html') e.innerHTML=v; else if(k in e && k!=='list' && k!=='type') e[k]=v; else e.setAttribute(k, v); } for(const k of kids.flat()) if(k!=null&&k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k))); return e; }
+
+/* ====================================================================
+   XML helpers
+   ==================================================================== */
+const A = (el,k) => el.getAttribute(k);
+const has = (el,k) => el.hasAttribute(k);
+function elems(parent, tag){ return parent ? [...parent.children].filter(e=>!tag||e.tagName===tag) : []; }
+function rootEl(){ return doc.documentElement; }
+function section(name){ return elems(rootEl()).find(e=>e.tagName===name) || rootEl().getElementsByTagName(name)[0]; }
+function screens(o=orient){ return elems(section(o), 'DashoScreen'); }
+function curScreen(){ return screens()[scrIdx]; }
+function items(scr=curScreen()){ return elems(scr, 'DashoItem'); }
+function typeOf(el){ return +A(el,'DashoType'); }
+function typeDefs(){ return elems(section('ItemTypes'), 'DashoType'); }
+function typeName(el){
+  const ct=A(el,'CustomType'); const def=typeDefs().find(d=>A(d,'GUID')===ct);
+  if (def && A(def,'Name')) return A(def,'Name');
+  return TYPE_NAMES[typeOf(el)] || ('Type '+typeOf(el));
+}
+
+/* ---------- lengths ---------- */
+const LEN_RE=/^\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(p|d|%w|%h|%)?\s*$/;
+function parseLen(str){ if(str==null||str==='') return null; if(str==='MainValue') return {main:true}; const m=LEN_RE.exec(str); return m?{v:parseFloat(m[1]),u:m[2]||'p'}:null; }
+function u2px(v,u,pw,ph,ax){ switch(u){case 'p':return v;case 'd':return v*dev.d;case '%w':return v*pw/100;case '%h':return v*ph/100;case '%':return v*(ax==='y'?ph:pw)/100;} return v; }
+function px2u(px,u,pw,ph,ax){ switch(u){case 'p':return px;case 'd':return px/dev.d;case '%w':return px*100/pw;case '%h':return px*100/ph;case '%':return px*100/(ax==='y'?ph:pw);} return px; }
+function L(str,pw,ph,ax='x'){ const l=parseLen(str); if(!l||l.main) return NaN; return u2px(l.v,l.u,pw,ph,ax); }
+function fmt(n){ if(!isFinite(n)) return '0'; return String(Math.round(n*100000)/100000); }
+function setLenPx(el,k,px,pw,ph,ax){ const l=parseLen(A(el,k)); const u=(!l||l.main)?'d':l.u; el.setAttribute(k, fmt(px2u(px,u,pw,ph,ax))+u); }
+const axisOf = k => /(Y|H|Vertical|Height)$/.test(k) ? 'y' : 'x';
+
+/* ---------- colours (signed 32-bit ARGB) ---------- */
+function argb(v){ v=(parseInt(v,10)||0)|0; return {a:(v>>>24)&255,r:(v>>>16)&255,g:(v>>>8)&255,b:v&255}; }
+function css(v){ if(v==null||v==='') return null; const c=argb(v); if(!c.a) return null; return `rgba(${c.r},${c.g},${c.b},${+(c.a/255).toFixed(3)})`; }
+function packColor(a,r,g,b){ return ((a<<24)|(r<<16)|(g<<8)|b)|0; }
+const hex2 = n => n.toString(16).padStart(2,'0');
+
+/* ---------- images ---------- */
+function imagesEl(){ let e=section('Images'); if(!e){ e=doc.createElement('Images'); rootEl().insertBefore(e, rootEl().firstChild); } return e; }
+function rebuildImgCache(){ imgCache.clear(); for(const im of elems(imagesEl(),'Image')){ const d=A(im,'Data')||''; const mime=d.startsWith('/9j/')?'image/jpeg':d.startsWith('PHN2')||d.startsWith('PD94')?'image/svg+xml':'image/png'; imgCache.set(A(im,'Url'), `data:${mime};base64,${d}`); } }
+function imgLabel(url){ if(!url) return '— none —'; if(url.startsWith('res:')) return 'MDash built-in ('+url.slice(4)+')'; const m=/%2F([^%]+)$/.exec(url)||/%3A([^%]+)$/.exec(url); return m?decodeURIComponent(m[1]):url; }
+
+/* ====================================================================
+   Sample values (for the preview)
+   ==================================================================== */
+function lutText(lut, v){ if(!lut) return null; const parts=lut.split(';').map(p=>p.split('=')); const hit=parts.find(p=>+p[0]===Math.round(v)); return hit?hit[1]:null; }
+function decimalsFor(ch){ if(!ch||ch.scale>=1) return 0; return Math.min(3, Math.max(0, Math.round(-Math.log10(ch.scale)))); }
+function sampleText(idx){
+  idx=+idx; const ch=CH.get(idx); const now=new Date();
+  if(idx===10001) return now.toLocaleString([], {dateStyle:'short', timeStyle:'short'});
+  if(idx===10002) return now.toLocaleDateString();
+  if(idx===10003) return now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  if(!ch) return idx<0?'':'0';
+  let mn=ch.min, mx=ch.max; if(!(mx>mn) || mx-mn>60000){ mn=0; mx=100; }
+  const v=mn+(mx-mn)*preview;
+  if(ch.lut){ const parts=ch.lut.split(';'); const p=parts[Math.min(parts.length-1, Math.floor(preview*parts.length))]; return (p||'').split('=')[1]||''; }
+  return v.toFixed(decimalsFor(ch));
+}
+function csFormat(v, f){
+  if(!f) return String(Math.round(v*100)/100);
+  const dot=f.indexOf('.'); if(dot<0) return String(Math.round(v));
+  const dec=f.slice(dot+1); const max=dec.length, min=(dec.match(/0/g)||[]).length;
+  let s=v.toFixed(max); if(max>min){ s=s.replace(new RegExp('0{1,'+(max-min)+'}$'),''); s=s.replace(/\.$/,''); } return s;
+}
+
+/* ====================================================================
+   Rendering
+   ==================================================================== */
+function scrSize(){ const big=Math.max(dev.w,dev.h), sm=Math.min(dev.w,dev.h); return orient==='LandscapeScreens'?{w:big,h:sm}:{w:sm,h:big}; }
+function itemRect(el,pw,ph){
+  const w=L(A(el,'SizeW'),pw,ph,'x'), h=L(A(el,'SizeH'),pw,ph,'y');
+  const x=L(A(el,'PositionX'),pw,ph,'x'), y=L(A(el,'PositionY'),pw,ph,'y');
+  return {x:isFinite(x)?x:0, y:isFinite(y)?y:0, w:isFinite(w)&&w>0?w:100, h:isFinite(h)&&h>0?h:100};
+}
+let clipSeq=0;
+function drawBox(g, el, w, h, defs, isScreen){
+  const rx=Math.max(0,Math.min(w/2, L(A(el,'RoundedRoundHorizontal'),w,h,'x')||0));
+  const ry=Math.max(0,Math.min(h/2, L(A(el,'RoundedRoundVertical'),w,h,'y')||0));
+  const fill=css(A(el,'BackgroundColor'));
+  if(fill) g.append(S('rect',{x:0,y:0,width:w,height:h,rx,ry,fill}));
+  const url=A(el,'Url');
+  if(url) drawImage(g, url, 0,0,w,h, defs, rx, ry, isScreen?'none':'xMidYMid meet');
+  const bw=L(A(el,'BorderBorderWidth'),w,h,'x')||0; const bc=css(A(el,'BorderBorderColor'));
+  if(bw>0 && bc && !isScreen) g.append(S('rect',{x:bw/2,y:bw/2,width:Math.max(0,w-bw),height:Math.max(0,h-bw),rx:Math.max(0,rx-bw/2),ry:Math.max(0,ry-bw/2),fill:'none',stroke:bc,'stroke-width':bw}));
+}
+function drawImage(g, url, x,y,w,h, defs, rx=0, ry=0, par='xMidYMid meet'){
+  if(!url) return;
+  if(url.startsWith('res:') || !imgCache.has(url)){
+    const ph=S('g',{opacity:.55});
+    ph.append(S('rect',{x,y,width:w,height:h,rx,ry,fill:'rgba(120,130,150,.12)',stroke:'rgba(160,170,190,.6)','stroke-dasharray':'6 4','stroke-width':Math.max(1,Math.min(w,h)/80)}));
+    const t=url.startsWith('res:')?'MDash image':'missing image';
+    fitText(ph,t,x,y,w,h,'#aab',Math.min(h*0.3,40));
+    g.append(ph); return;
+  }
+  let clip=null;
+  if(rx>0||ry>0){ clip='c'+(++clipSeq); const cp=S('clipPath',{id:clip}); cp.append(S('rect',{x,y,width:w,height:h,rx,ry})); defs.append(cp); }
+  g.append(S('image',{href:imgCache.get(url),x,y,width:w,height:h,preserveAspectRatio:par,'clip-path':clip?`url(#${clip})`:null}));
+}
+function fitText(g, text, x,y,w,h, color, maxFs, anchor='middle'){
+  if(text==null||text==='') return;
+  text=String(text);
+  const fs=Math.max(1, Math.min(h*0.86, w/(Math.max(1,text.length)*0.58), maxFs||1e9));
+  const tx = anchor==='start'?x:anchor==='end'?x+w:x+w/2;
+  g.append(S('text',{x:tx,y:y+h/2,'font-size':fs.toFixed(2),fill:color||'#fff','text-anchor':anchor,'dominant-baseline':'central','font-family':'Roboto,system-ui,sans-serif'},text));
+}
+function drawSubLabel(g, el, P, w, h, text){
+  if(A(el,P+'LabelVisible')!=='True') return;
+  const x=L(A(el,P+'LabelX'),w,h,'x')||0, y=L(A(el,P+'LabelY'),w,h,'y')||0;
+  const bw=L(A(el,P+'LabelW'),w,h,'x')||w, bh=L(A(el,P+'LabelH'),w,h,'y')||h;
+  const gg=S('g'); const ang=+A(el,P+'LabelAngle')||0; if(ang) gg.setAttribute('transform',`rotate(${ang},${x+bw/2},${y+bh/2})`);
+  const bg=css(A(el,P+'LabelBackgroundColor')); if(bg) gg.append(S('rect',{x,y,width:bw,height:bh,fill:bg}));
+  const maxFs=L(A(el,P+'LabelMaxFontSize'),w,h,'y');
+  const tc=css(A(el,P+'LabelTextColor'))||'transparent';
+  const shc=css(A(el,P+'LabelTextShadowColor')); const shr=L(A(el,P+'LabelTextShadowRadius'),w,h,'x')||0;
+  if(shc && shr>0) gg.setAttribute('style',`filter:drop-shadow(${(L(A(el,P+'LabelTextShadowDx'),w,h)||0)}px ${(L(A(el,P+'LabelTextShadowDy'),w,h)||0)}px ${shr}px ${shc})`);
+  fitText(gg, text, x,y,bw,bh, tc, isFinite(maxFs)?maxFs:1e9);
+  g.append(gg);
+}
+
+/* ---------- gauges ---------- */
+const GS_MAP = {PointsCount:'Count', SubPointsCount:'Count', LabelsCount:'Count'};
+function gv(el, prefix, key){
+  let v=A(el, prefix+key);
+  if(v==null || v==='MainValue'){
+    const gk = key==='SubPointsCount'?'SubCount':(GS_MAP[key]||key);
+    v=A(el,'GaugeSettings'+gk);
+  }
+  return v;
+}
+function gnum(el,prefix,key,def=0){ const v=parseFloat(gv(el,prefix,key)); return isFinite(v)?v:def; }
+function glen(el,prefix,key,w,h,def=0){ const v=L(gv(el,prefix,key),w,h,axisOf(key)); return isFinite(v)?v:def; }
+function prefixes(el, base, max=5){ const out=[]; if(has(el,base+'Visible')) out.push(base); for(let n=1;n<=max;n++) if(has(el,base+n+'Visible')) out.push(base+n); return out; }
+function frameFor(el, P, w, h, linear){
+  const cx=glen(el,P,'CenterX',w,h,w/2), cy=glen(el,P,'CenterY',w,h,h/2);
+  if(!linear){
+    const st=gnum(el,P,'StartAngle',135), rg=gnum(el,P,'CircularRange',270);
+    return {linear:false, cx, cy, st, rg,
+      pt:(t,r)=>{ const a=(st+rg*t)*Math.PI/180; return [cx+Math.cos(a)*r, cy+Math.sin(a)*r]; },
+      tan:(t)=>{ const a=(st+rg*t)*Math.PI/180; return [-Math.sin(a), Math.cos(a)]; }};
+  }
+  const len=glen(el,P,'LinearRange',w,h,w*0.8); const x0=cx-len/2;
+  return {linear:true, cx, cy, len, x0,
+    pt:(t,r)=>[x0+len*t, cy-r], tan:()=>[1,0]};
+}
+function quad(f,t,r1,r2,w1,w2){
+  const [ax,ay]=f.pt(t,r1), [bx,by]=f.pt(t,r2), [tx,ty]=f.tan(t);
+  return `${ax+tx*w1/2},${ay+ty*w1/2} ${bx+tx*w2/2},${by+ty*w2/2} ${bx-tx*w2/2},${by-ty*w2/2} ${ax-tx*w1/2},${ay-ty*w1/2}`;
+}
+function band(f, t0, t1, rIn, rOut){
+  if(f.linear){ const [x0]=f.pt(t0,0), [x1]=f.pt(t1,0); return `M${x0},${f.cy-rOut} H${x1} V${f.cy-rIn} H${x0} Z`; }
+  rIn=Math.max(0,rIn);
+  const span=Math.abs(f.rg*(t1-t0));
+  if(span>=359.99){
+    const c=(r)=>`M${f.cx-r},${f.cy} a${r},${r} 0 1,0 ${2*r},0 a${r},${r} 0 1,0 ${-2*r},0 Z`;
+    return c(rOut)+(rIn>0?' '+c(rIn):'');
+  }
+  const large=span>180?1:0, sweep=f.rg*(t1-t0)>=0?1:0;
+  const [a,b]=f.pt(t0,rOut), [c,d]=f.pt(t1,rOut), [e,g]=f.pt(t1,rIn), [i,j]=f.pt(t0,rIn);
+  return `M${a},${b} A${rOut},${rOut} 0 ${large},${sweep} ${c},${d} L${e},${g} A${rIn},${rIn} 0 ${large},${1-sweep} ${i},${j} Z`;
+}
+function gaugeValue(el){ const mn=parseFloat(A(el,'GaugeSettingsMinValue'))||0, mx=parseFloat(A(el,'GaugeSettingsMaxValue')); return mn+((isFinite(mx)?mx:100)-mn)*preview; }
+function drawGauge(g, el, w, h, kind){
+  const linear = kind==='linear', clock = kind==='clock';
+  const val = clock?0:gaugeValue(el);
+  const now=new Date(); const clockVals=[now.getSeconds()*6, now.getMinutes()*6+now.getSeconds()/10, (now.getHours()%12)*30+now.getMinutes()/2];
+  // bands
+  for(const P of prefixes(el,'Bars')){
+    if(A(el,P+'Visible')!=='True') continue;
+    const col=css(A(el,P+'Color')); if(!col) continue;
+    const f=frameFor(el,P,w,h,linear); const r=glen(el,P,'Radius',w,h,0), bw=glen(el,P,'Width',w,h,0);
+    g.append(S('path',{d:band(f,0,1,r,r+bw),fill:col,'fill-rule':'evenodd'}));
+  }
+  // ticks (static and lit)
+  const tickSets=[...prefixes(el,'Points',3).map(p=>[p,false]), ...prefixes(el,'PointerPoints',3).map(p=>[p,true])];
+  for(const [P,lit] of tickSets){
+    if(A(el,P+'Visible')!=='True') continue;
+    const f=frameFor(el,P,w,h,linear);
+    const n=Math.max(2,Math.round(gnum(el,P,'PointsCount',11))), sub=Math.max(0,Math.round(gnum(el,P,'SubPointsCount',4)));
+    let litT=1; if(lit){ const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100); litT=Math.max(0,Math.min(1,(val-mn)/((mx-mn)||1))); }
+    const c2=+A(el,P+'StartPointColor2'), c3=+A(el,P+'StartPointColor3');
+    const colFor=(i,isSub)=>{ const k=isSub?'SubPointsColor':'PointsColor'; let c=A(el,P+k);
+      if(c2>=0 && i>=c2 && css(A(el,P+k+'2'))) c=A(el,P+k+'2');
+      if(c3>=0 && i>=c3 && css(A(el,P+k+'3'))) c=A(el,P+k+'3'); return css(c); };
+    const R=glen(el,P,'PointsRad',w,h), Ln=glen(el,P,'PointsLength',w,h), W1=glen(el,P,'PointsCloseWidth',w,h), W2=glen(el,P,'PointsFarWidth',w,h);
+    const sR=glen(el,P,'SubPointsRad',w,h), sL=glen(el,P,'SubPointsLength',w,h), sW1=glen(el,P,'SubPointsCloseWidth',w,h), sW2=glen(el,P,'SubPointsFarWidth',w,h);
+    for(let i=0;i<n;i++){
+      const t=i/(n-1); if(lit && t>litT+1e-9) break;
+      const c=colFor(i,false); if(c && Ln) g.append(S('polygon',{points:quad(f,t,R,R+Ln,W1,W2),fill:c}));
+      if(i<n-1) for(let j=1;j<=sub;j++){ const ts=(i+j/(sub+1))/(n-1); if(lit && ts>litT) break; const sc=colFor(i,true); if(sc && sL) g.append(S('polygon',{points:quad(f,ts,sR,sR+sL,sW1,sW2),fill:sc})); }
+    }
+  }
+  // scale numbers
+  for(const P of prefixes(el,'Label',2)){
+    if(A(el,P+'Visible')!=='True') continue;
+    const f=frameFor(el,P,w,h,linear);
+    const n=Math.max(2,Math.round(gnum(el,P,'LabelsCount',11)));
+    const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100), sc=gnum(el,P,'Scale',1);
+    const R=glen(el,P,'Radius',w,h), bw=glen(el,P,'W',w,h,w*0.1), bh=glen(el,P,'H',w,h,h*0.08);
+    const col=css(A(el,P+'TextColor'))||'#fff'; const maxFs=L(A(el,P+'MaxFontSize'),w,h,'y');
+    const fmtS=A(el,P+'Format');
+    for(let i=0;i<n;i++){
+      const t=i/(n-1); const v=(mn+(mx-mn)*t)*sc;
+      const [x,y]=f.pt(t,R); fitText(g, csFormat(v,fmtS), x-bw/2, y-bh/2, bw, bh, col, isFinite(maxFs)?maxFs:1e9);
+    }
+  }
+  // needles
+  prefixes(el,'Pointer',5).forEach((P,pi)=>{
+    if(A(el,P+'Visible')!=='True') return;
+    const f=frameFor(el,P,w,h,linear);
+    const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100);
+    const v=clock?clockVals[pi%3]:val;
+    const t=Math.max(0,Math.min(1,(v-mn)/((mx-mn)||1)));
+    const r0=glen(el,P,'PointerRad',w,h), len=glen(el,P,'PointerLength',w,h);
+    // sweep arc
+    const aw=glen(el,P,'ArcPointerWidth',w,h), ac=css(A(el,P+'ArcPointerColor'));
+    if(aw>0 && ac){ const ar=glen(el,P,'ArcPointerRad',w,h); if(t>0) g.append(S('path',{d:band(f,0,t,ar,ar+aw),fill:ac})); }
+    // trail
+    const shc=css(A(el,P+'ShadowColor'));
+    if(shc && len){
+      const span = linear ? (glen(el,P,'LinearShadowRange',w,h)/(f.len||1)) : (gnum(el,P,'CircularShadowRange',0)/(Math.abs(f.rg)||360));
+      if(span>0){ const steps=8; for(let s=0;s<steps;s++){ const a=Math.max(0,t-span*(s+1)/steps), b=Math.max(0,t-span*s/steps); if(b<=a) continue; g.append(S('path',{d:band(f,a,b,Math.max(0,r0),r0+len),fill:shc,opacity:((1-s/steps)*0.9).toFixed(2)})); } }
+    }
+    const pc=css(A(el,P+'PointerColor'));
+    if(pc && len) g.append(S('polygon',{points:quad(f,t,r0,r0+len,glen(el,P,'PointerCloseWidth',w,h),glen(el,P,'PointerFarWidth',w,h)),fill:pc}));
+    const cr=glen(el,P,'CircleRad',w,h), cc=css(A(el,P+'CircleColor'));
+    if(cr>0 && cc){ const [x,y]=f.linear?f.pt(t,0):[f.cx,f.cy]; g.append(S('circle',{cx:x,cy:y,r:cr,fill:cc})); }
+  });
+}
+
+function stateFor(el, idx){ const n=previewState[idx]; return n||1; }
+function drawItem(el, pw, ph, defs, idx, nested){
+  const r=itemRect(el,pw,ph); const {w,h}=r; const t=typeOf(el);
+  const ang=+A(el,'PositionAngle')||0;
+  const g=S('g',{class:nested?null:'item','data-i':nested?null:idx, transform:`translate(${r.x},${r.y})`+(ang?` rotate(${ang},${w/2},${h/2})`:'')});
+  if(t===11||t===12){
+    const st=stateFor(el,idx), P='State'+st;
+    const bg=css(A(el,P+'BackgroundColor')); const tmp=el.cloneNode(false);
+    if(bg) tmp.setAttribute('BackgroundColor', A(el,P+'BackgroundColor'));
+    if(A(el,P+'Url')) tmp.setAttribute('Url', A(el,P+'Url'));
+    drawBox(g,tmp,w,h,defs);
+    drawSubLabel(g, el, 'Value', w, h, A(el,P+'Text')||A(el,'Text')||'');
+  } else {
+    drawBox(g,el,w,h,defs);
+  }
+  const ch=A(el,'SelectedVehicleParamater');
+  if(t===7) drawGauge(g,el,w,h,'circular');
+  else if(t===8) drawGauge(g,el,w,h,'linear');
+  else if(t===9) drawGauge(g,el,w,h,'clock');
+  else if(t===3){
+    const on=preview>0.5; const pad=Math.min(w,h)*0.18; const th=h-2*pad, tw=Math.min(w-2*pad, th*2.2); const x0=(w-tw)/2, y0=pad;
+    g.append(S('rect',{x:x0,y:y0,width:tw,height:th,rx:th/2,fill:css(A(el,'SliderColor'))||'#888',opacity:on?1:.5}));
+    g.append(S('circle',{cx:on?x0+tw-th/2:x0+th/2,cy:y0+th/2,r:th*0.42,fill:css(A(el,'CircleColor'))||'#ccc'}));
+  }
+  if(t!==11&&t!==12){
+    if(ch!=null){ drawSubLabel(g,el,'Name',w,h,chName(ch)); drawSubLabel(g,el,'Unit',w,h,chUnit(ch)); drawSubLabel(g,el,'Value',w,h,sampleText(ch)); }
+  }
+  for(const child of elems(el,'DashoItem')) g.append(drawItem(child,w,h,defs,-1,true));
+  return g;
+}
+
+function sizeCanvas(){
+  const st=$('#stage'); const {w,h}=scrSize();
+  const k=Math.min((st.clientWidth-60)/w, (st.clientHeight-80)/h);
+  view.k=k; const svg=$('#cv'); svg.style.width=(w*k)+'px'; svg.style.height=(h*k)+'px';
+}
+function renderCanvas(){
+  const svg=$('#cv'); svg.innerHTML=''; clipSeq=0;
+  const {w,h}=scrSize(); svg.setAttribute('viewBox',`0 0 ${w} ${h}`); sizeCanvas();
+  const defs=S('defs'); svg.append(defs);
+  const scr=curScreen();
+  svg.append(S('rect',{x:0,y:0,width:w,height:h,fill:'#000'}));
+  if(!scr){ fitText(svg,'No screens in this orientation — add one on the left',0,h*0.45,w,h*0.1,'#667',40); return; }
+  const bgG=S('g'); drawBox(bgG,scr,w,h,defs,true); svg.append(bgG);
+  const layer=S('g',{id:'items'}); svg.append(layer);
+  items(scr).forEach((it,i)=>layer.append(drawItem(it,w,h,defs,i)));
+  svg.append(S('g',{id:'guides'}));
+  svg.append(S('g',{id:'overlay'}));
+  drawOverlay();
+  $('#devInfo').textContent=`${w}×${h}px · ${fmt(w/dev.d)}×${fmt(h/dev.d)}dp`;
+}
+function drawOverlay(){
+  const ov=$('#overlay'); if(!ov) return; ov.innerHTML='';
+  const {w,h}=scrSize(); const its=items(); const k=view.k||1; const hs=9/k;
+  for(const i of sel){
+    const el=its[i]; if(!el) continue; const r=itemRect(el,w,h); const ang=+A(el,'PositionAngle')||0;
+    const g=S('g',{transform:`translate(${r.x},${r.y})`+(ang?` rotate(${ang},${r.w/2},${r.h/2})`:'')});
+    g.append(S('rect',{x:0,y:0,width:r.w,height:r.h,fill:'none',stroke:'#3fa7ff','stroke-width':2/k,'pointer-events':'none'}));
+    if(sel.length===1){
+      const pts={nw:[0,0],n:[r.w/2,0],ne:[r.w,0],e:[r.w,r.h/2],se:[r.w,r.h],s:[r.w/2,r.h],sw:[0,r.h],w:[0,r.h/2]};
+      const cur={nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'};
+      for(const d in pts) g.append(S('rect',{'data-h':d,x:pts[d][0]-hs/2,y:pts[d][1]-hs/2,width:hs,height:hs,fill:'#fff',stroke:'#3fa7ff','stroke-width':1.5/k,style:`cursor:${cur[d]}-resize`}));
+    }
+    ov.append(g);
+  }
+  const info = sel.length===1 ? (()=>{ const r=itemRect(its[sel[0]],w,h); return `${typeName(its[sel[0]])} · x ${fmt(r.x/dev.d)} y ${fmt(r.y/dev.d)} · ${fmt(r.w/dev.d)}×${fmt(r.h/dev.d)}dp`; })() : sel.length?`${sel.length} selected`:'';
+  $('#selInfo').textContent=info;
+}
+
+/* ====================================================================
+   Panels
+   ==================================================================== */
+function renderAll(){ renderCanvas(); renderScreens(); renderPalette(); renderLayers(); renderImages(); renderProps(); renderAlignBar(); updateUndoBtns(); $('#themeName').value=A(rootEl(),'Name')||''; }
+function renderScreens(){
+  $$seg('#orientSeg', orient);
+  const box=$('#scrList'); box.innerHTML='';
+  screens().forEach((s,i)=>box.append(H('div',{class:'row'+(i===scrIdx?' sel':''),onclick:()=>{scrIdx=i;sel=[];previewState={};renderAll();}},
+    H('span',{class:'nm'},'Screen '+(i+1)), H('span',{class:'sub'},items(s).length+' items'))));
+}
+function $$seg(q,val){ for(const b of $(q).children) b.classList.toggle('on', b.dataset.o===val); }
+function renderPalette(){
+  const box=$('#palette'); box.innerHTML='';
+  const defs=typeDefs().filter(d=>+A(d,'Index')>=0);
+  defs.sort((a,b)=>{ const ca=/^MainTypes/.test(A(a,'GUID'))?0:1, cb=/^MainTypes/.test(A(b,'GUID'))?0:1; return ca-cb || (+A(a,'Index'))-(+A(b,'Index')); });
+  for(const d of defs){ const nm=A(d,'Name'); if(/^(Board|Item)$/.test(nm)) continue;
+    box.append(H('button',{title:'Add '+nm, onclick:()=>addItem(d)}, nm)); }
+}
+function renderLayers(){
+  const box=$('#layers'); box.innerHTML=''; const its=items();
+  for(let i=its.length-1;i>=0;i--){ const el=its[i]; const ch=A(el,'SelectedVehicleParamater');
+    box.append(H('div',{class:'row'+(sel.includes(i)?' sel':''),onclick:(e)=>{ if(e.shiftKey||e.ctrlKey){ toggleSel(i); } else sel=[i]; selectionChanged(); }},
+      H('span',{class:'nm'}, typeName(el)), H('span',{class:'sub'}, ch!=null&&+ch>=0?chName(ch):'')));
+  }
+  if(!its.length) box.append(H('div',{class:'hint'},'Empty screen. Add a widget above.'));
+}
+function renderImages(){
+  const box=$('#imgList'); box.innerHTML='';
+  for(const im of elems(imagesEl(),'Image')){ const url=A(im,'Url');
+    box.append(H('div',{class:'im',title:imgLabel(url)}, H('img',{src:imgCache.get(url)}), H('span',{class:'n'},imgLabel(url)),
+      H('button',{title:'Remove image',onclick:(e)=>{e.stopPropagation(); removeImage(url);}},'✕')));
+  }
+}
+function renderAlignBar(){
+  const bar=$('#alignbar'); bar.innerHTML='';
+  if(!sel.length) return;
+  const mk=(t,title,fn)=>H('button',{class:'icon',title,onclick:fn},t);
+  bar.append(mk('⇤','Align left',()=>align('l')), mk('↔','Align centres horizontally',()=>align('c')), mk('⇥','Align right',()=>align('r')),
+    mk('⤒','Align top',()=>align('t')), mk('↕','Align middles',()=>align('m')), mk('⤓','Align bottom',()=>align('b')));
+  if(sel.length>2) bar.append(mk('⋯','Distribute horizontally',()=>distribute('x')), mk('⋮','Distribute vertically',()=>distribute('y')));
+  if(sel.length>1) bar.append(mk('W','Match width (first selected)',()=>matchSize('w')), mk('H','Match height (first selected)',()=>matchSize('h')));
+  bar.append(mk('⧉','Duplicate (Ctrl+D)',duplicateSel), mk('🗑','Delete (Del)',deleteSel));
+}
+
+/* ---------- properties ---------- */
+const COMMON_LAYOUT=[['PositionX','X','len','scr'],['PositionY','Y','len','scr'],['SizeW','Width','len','scr'],['SizeH','Height','len','scr'],['PositionAngle','Rotation (°)','num']];
+const COMMON_STYLE=[['BackgroundColor','Background','color'],['Url','Image','image'],['BorderBorderColor','Border colour','color'],['BorderBorderWidth','Border width','len'],['RoundedRoundHorizontal','Corner radius X','len'],['RoundedRoundVertical','Corner radius Y','len']];
+const GAUGE_F=[['GaugeSettingsMinValue','Min value','num'],['GaugeSettingsMaxValue','Max value','num'],['GaugeSettingsStartAngle','Start angle (°)','num'],['GaugeSettingsCircularRange','Sweep (°)','num'],['GaugeSettingsLinearRange','Scale length','len'],['GaugeSettingsCount','Major ticks','num'],['GaugeSettingsSubCount','Minor per major','num'],['GaugeSettingsScale','Label multiplier','num'],['GaugeSettingsCenterX','Centre X','len'],['GaugeSettingsCenterY','Centre Y','len']];
+const GEOM_F=[['StartAngle','Start angle (°)','num'],['CircularRange','Sweep (°)','num'],['LinearRange','Length','len'],['CenterX','Centre X','len'],['CenterY','Centre Y','len']];
+const PTR_F=[['Visible','Visible','bool'],['PointerColor','Needle colour','color'],['PointerLength','Length','len'],['PointerRad','Start offset','len'],['PointerCloseWidth','Width at base','len'],['PointerFarWidth','Width at tip','len'],['CircleRad','Hub / marker size','len'],['CircleColor','Hub / marker colour','color'],['ArcPointerWidth','Sweep arc width','len'],['ArcPointerRad','Sweep arc radius','len'],['ArcPointerColor','Sweep arc colour','color'],['ShadowColor','Trail colour','color'],['CircularShadowRange','Trail length (°)','num'],['LinearShadowRange','Trail length','len'],['MinValue','Min value','num'],['MaxValue','Max value','num'],...GEOM_F];
+const BAR_F=[['Visible','Visible','bool'],['Color','Colour','color'],['Radius','Inner radius / offset','len'],['Width','Thickness','len'],...GEOM_F];
+const PTS_F=[['Visible','Visible','bool'],['PointsColor','Major colour','color'],['SubPointsColor','Minor colour','color'],['PointsRad','Major radius','len'],['PointsLength','Major length','len'],['PointsCloseWidth','Major width (in)','len'],['PointsFarWidth','Major width (out)','len'],['SubPointsRad','Minor radius','len'],['SubPointsLength','Minor length','len'],['SubPointsCloseWidth','Minor width (in)','len'],['SubPointsFarWidth','Minor width (out)','len'],['PointsCount','Major count','num'],['SubPointsCount','Minor count','num'],['StartPointColor2','Colour 2 from tick #','num'],['PointsColor2','Major colour 2','color'],['SubPointsColor2','Minor colour 2','color'],['StartPointColor3','Colour 3 from tick #','num'],['PointsColor3','Major colour 3','color'],['SubPointsColor3','Minor colour 3','color'],['MinValue','Min value','num'],['MaxValue','Max value','num'],...GEOM_F];
+const LBL_F=[['Visible','Visible','bool'],['TextColor','Text colour','color'],['Radius','Radius / offset','len'],['Format','Number format','text'],['LabelsCount','Count','num'],['Scale','Multiplier','num'],['MinValue','Min value','num'],['MaxValue','Max value','num'],['W','Text box width','len'],['H','Text box height','len'],['MaxFontSize','Max font size','len'],...GEOM_F];
+const SUB_F=[['Visible','Visible','bool'],['TextColor','Text colour','color'],['X','X','len'],['Y','Y','len'],['W','Width','len'],['H','Height','len'],['MaxFontSize','Max font size','len'],['BackgroundColor','Background','color'],['TextShadowColor','Shadow colour','color'],['TextShadowRadius','Shadow blur','len'],['Angle','Rotation (°)','num']];
+const STATE_F=[['ABCRelation','Active when','abc'],['VPConditionDetailsA','Condition A','cond'],['VPConditionDetailsB','Condition B','cond'],['VPConditionDetailsC','Condition C','cond'],['Url','Image','image'],['BackgroundColor','Background','color'],['Text','Text','text'],['FlashOption','Flash','flash'],['TurnOnAfter','On delay (ms)','num'],['TurnOffAfter','Off delay (ms)','num']];
+
+function renderProps(){
+  const box=$('#props'); box.innerHTML=''; closePop();
+  if(!doc) return;
+  const its=items(); const {w:sw,h:sh}=scrSize();
+  if(sel.length===0){
+    const scr=curScreen();
+    box.append(H('div',{class:'empty'},H('b',null,'Screen '+(scrIdx+1)),H('br'),'Click a widget to edit it. Shift-click or drag a box to select several. Drag to move, use the handles to resize, arrow keys to nudge.'));
+    if(scr) box.append(group('Screen background', scr, COMMON_STYLE.filter(f=>f[0]!=='BorderBorderWidth'), '', {w:sw,h:sh}, true));
+    return;
+  }
+  if(sel.length>1){ box.append(H('div',{class:'empty'},`${sel.length} widgets selected. Use the toolbar above the canvas to align, distribute or match sizes.`)); return; }
+  const el=its[sel[0]]; const t=typeOf(el); const r=itemRect(el,sw,sh); const dims={w:r.w,h:r.h};
+  box.append(H('div',{class:'sec'},H('h3',null,typeName(el),H('span',{class:'grow'}),H('span',{class:'sub'},'#'+(sel[0]+1)))));
+  box.append(group('Position & size', el, COMMON_LAYOUT, '', dims, true));
+  if(has(el,'SelectedVehicleParamater')) box.append(group('Data', el, [['SelectedVehicleParamater','Channel','channel'],['UnitIndex','Unit option','num']], '', dims, true));
+  box.append(group('Appearance', el, COMMON_STYLE, '', dims, t<7||t>9));
+  if(t===7||t===8) box.append(group('Gauge scale', el, GAUGE_F, '', dims, true));
+  if(t===7||t===8||t===9){
+    const clockNames=['Second hand','Minute hand','Hour hand'];
+    prefixes(el,'Pointer').forEach((P,i)=>box.append(group(t===9?clockNames[i]||P:'Needle '+(i+1), el, PTR_F, P, dims, false, true)));
+    prefixes(el,'Bars').forEach((P,i)=>box.append(group('Band / arc '+(P.slice(4)||''), el, BAR_F, P, dims, false, true)));
+    prefixes(el,'Points',3).forEach(P=>box.append(group('Ticks '+(P.slice(6)||''), el, PTS_F, P, dims, false, true)));
+    prefixes(el,'PointerPoints',3).forEach(P=>box.append(group('Lit ticks '+P.slice(13), el, PTS_F, P, dims, false, true)));
+    prefixes(el,'Label',2).forEach(P=>box.append(group('Scale numbers '+(P.slice(5)||''), el, LBL_F, P, dims, false, true)));
+  }
+  if(t===11||t===12){
+    for(let n=1;n<=5;n++) if(has(el,'State'+n+'ABCRelation')) box.append(stateGroup(el,n,dims));
+  }
+  for(const P of ['Value','Name','Unit']) if(has(el,P+'LabelVisible')) box.append(group(({Value:t===11||t===12?'Text label':'Value text',Name:'Name text',Unit:'Unit text'})[P], el, SUB_F.map(f=>[ 'Label'+f[0], f[1], f[2] ]), P, dims, false, true));
+  if(t===3) box.append(group('Switch', el, [['SliderColor','Track colour','color'],['CircleColor','Knob colour','color'],['Function','Function','num'],['ReturnToOffAfterMillSecs','Auto-off (ms)','num']], '', dims, true));
+  if(has(el,'ActionType')) box.append(group('Button action', el, [['ActionType','Action type','num'],['Function','Function','num'],['SelectedApp','App','num']], '', dims, false));
+  box.append(rawGroup(el));
+}
+function group(title, el, spec, P, dims, open, visTag){
+  const d=H('details',{open:!!open});
+  const sum=H('summary',null,title);
+  if(visTag && has(el,P+'Visible')) sum.append(H('span',{class:'tag'+(A(el,P+'Visible')==='True'?'':' off')}, A(el,P+'Visible')==='True'?'shown':'hidden'));
+  if(visTag && A(el,P+'Visible')==='True' && /^(Pointer1|Points1|Label1|Value|Bars1|Pointer|Points|Label|Bars)$/.test(P)) d.open=true;
+  d.append(sum);
+  const fs=H('div',{class:'fields'});
+  for(const [k,label,kind,scope] of spec){
+    const key=P+k; if(!has(el,key)) continue;
+    const pd = scope==='scr' ? scrSize() : dims;
+    fs.append(H('label',{title:key},label), field(el,key,kind,pd));
+  }
+  if(!fs.children.length) return document.createDocumentFragment();
+  d.append(fs); return d;
+}
+function stateGroup(el,n,dims){
+  const P='State'+n; const active=+A(el,P+'ABCRelation')>0;
+  const d=H('details',{open:n===1||(previewState[sel[0]]===n)});
+  const sum=H('summary',null,'State '+n, H('span',{class:'tag'+(active?'':' off')}, active?'in use':'unused'));
+  d.append(sum);
+  const fs=H('div',{class:'fields'});
+  fs.append(H('label',null,'Preview'), H('button',{class:previewState[sel[0]]===n||(!previewState[sel[0]]&&n===1)?'on':'',onclick:()=>{previewState[sel[0]]=n; renderCanvas(); renderProps();}},'Show this state'));
+  for(const [k,label,kind] of STATE_F){ const key=P+k; if(!has(el,key)) continue; fs.append(H('label',{title:key},label), field(el,key,kind,dims)); }
+  d.append(fs); return d;
+}
+function rawGroup(el){
+  const d=H('details',null,H('summary',null,'All attributes',H('span',{class:'tag'},el.attributes.length+'')));
+  const wrap=H('div',{class:'raw'});
+  const q=H('input',{type:'text',placeholder:'Filter attributes…'}); const tb=H('table');
+  const fill=()=>{ tb.innerHTML=''; const f=q.value.toLowerCase(); let n=0;
+    for(const a of [...el.attributes]){ if(f && !a.name.toLowerCase().includes(f)) continue; if(++n>400) break;
+      const inp=H('input',{type:'text',value:a.value,onfocus:pushUndo,onchange:()=>{ el.setAttribute(a.name, inp.value); changed(); }});
+      tb.append(H('tr',null,H('td',null,a.name),H('td',null,inp))); } };
+  q.addEventListener('input',fill); d.addEventListener('toggle',()=>{ if(d.open && !tb.children.length) fill(); });
+  wrap.append(q,tb); d.append(wrap); return d;
+}
+function changed(full){ if(full) renderAll(); else { renderCanvas(); renderLayers(); } scheduleSave(); }
+function setAttr(el,k,v){ el.setAttribute(k,String(v)); changed(); }
+
+function field(el,key,kind,dims){
+  const val=A(el,key);
+  const ax=axisOf(key.replace(/^(Pointer|Bars|Points|PointerPoints|Label)\d*/,''));
+  switch(kind){
+  case 'bool': { const c=H('input',{type:'checkbox',checked:val==='True',onchange:()=>{ pushUndo(); el.setAttribute(key,c.checked?'True':'False'); changed(); renderProps(); }}); return H('div',null,c); }
+  case 'num': case 'text': {
+    const main=val==='MainValue';
+    const inp=H('input',{type:kind==='num'&&!main?'number':'text',value:main?'':val,placeholder:main?'inherit (gauge)':'',step:'any',onfocus:pushUndo,
+      oninput:()=>{ if(kind==='num' && inp.value==='' ) return; el.setAttribute(key, inp.value===''&&main?'MainValue':inp.value); changed(); }});
+    if(kind==='num' && (main || /^(Pointer|Bars|Points|PointerPoints|Label)\d*(MinValue|MaxValue|StartAngle|CircularRange|PointsCount|SubPointsCount|LabelsCount|Scale)$/.test(key) && has(el,'GaugeSettingsMinValue')))
+      return inheritWrap(el,key,inp,main);
+    return inp; }
+  case 'len': return lenField(el,key,dims,ax);
+  case 'color': return colorField(el,key);
+  case 'image': return imageField(el,key);
+  case 'channel': return H('button',{class:'chbtn',onclick:(e)=>openChannelPop(e.currentTarget,+val,(i)=>{ pushUndo(); el.setAttribute(key,String(i)); changed(); renderProps(); })}, chLabel(val));
+  case 'abc': return selectField(el,key,ABC);
+  case 'flash': return selectField(el,key,[['-1','Steady'],['0','Steady'],['1','Flash (1)'],['2','Flash (2)']]);
+  case 'cond': return condField(el,key);
+  }
+  return H('span',null,val);
+}
+function chLabel(v){ v=+v; return v<0||isNaN(v)?'— none —':`${chName(v)}  ·  #${v}`; }
+function inheritWrap(el,key,inp,main){
+  const cb=H('input',{type:'checkbox',checked:main,title:'Use the gauge-wide value',onchange:()=>{ pushUndo(); if(cb.checked) el.setAttribute(key,'MainValue'); else { const gk=key.replace(/^(Pointer|Bars|Points|PointerPoints|Label)\d*/,''); el.setAttribute(key, A(el,'GaugeSettings'+(GS_MAP[gk]||(gk==='SubPointsCount'?'SubCount':gk)))||'0'); } changed(); renderProps(); }});
+  return H('div',{class:'lenf'}, inp, H('label',{class:'hint',style:'display:flex;align-items:center;gap:3px'},cb,'inherit'));
+}
+function selectField(el,key,choices){
+  const v=A(el,key); const s=H('select',{onfocus:pushUndo,onchange:()=>{ el.setAttribute(key,s.value); changed(); }});
+  let found=false; for(const [cv,lab] of choices){ if(cv===v) found=true; s.append(H('option',{value:cv,selected:cv===v},lab)); }
+  if(!found) s.append(H('option',{value:v,selected:true},v));
+  return s;
+}
+function lenField(el,key,dims,ax){
+  const val=A(el,key); const l=parseLen(val);
+  const main=l&&l.main;
+  const units=[['d','dp'],['p','px'],['%w','%W'],['%h','%H'],['%','%']];
+  const inp=H('input',{type:'number',step:'any',value:main?'':(l?fmt(l.v):''),placeholder:main?'inherit':'',onfocus:pushUndo,
+    oninput:()=>{ if(inp.value==='') return; el.setAttribute(key, inp.value+(us.value==='main'?'d':us.value)); if(us.value==='main'){ us.value='d'; } changed(); }});
+  const us=H('select',{title:'Unit: dp = density-independent px, px = device pixels, %W/%H = percent of parent width/height',onfocus:pushUndo,onchange:()=>{
+    if(us.value==='main'){ el.setAttribute(key,'MainValue'); changed(); renderProps(); return; }
+    const cur=parseLen(A(el,key));
+    if(cur && !cur.main){ const px=u2px(cur.v,cur.u,dims.w,dims.h,ax); const nv=px2u(px,us.value,dims.w,dims.h,ax); el.setAttribute(key, fmt(nv)+us.value); inp.value=fmt(nv); }
+    else { el.setAttribute(key, (inp.value||'0')+us.value); }
+    changed(); }});
+  if(main || /^(Pointer|Bars|Points|PointerPoints|Label)\d*(CenterX|CenterY|LinearRange)$/.test(key)) us.append(H('option',{value:'main',selected:main},'inherit'));
+  for(const [u,lab] of units) us.append(H('option',{value:u,selected:l&&!l.main&&l.u===u},lab));
+  return H('div',{class:'lenf'},inp,us);
+}
+function colorField(el,key){
+  const c=argb(A(el,key));
+  const pick=H('input',{type:'color',value:'#'+hex2(c.r)+hex2(c.g)+hex2(c.b),onfocus:pushUndo,onclick:pushUndo});
+  const alpha=H('input',{type:'range',min:0,max:255,value:c.a,title:'Opacity',onpointerdown:pushUndo});
+  const pct=H('span',{class:'pct'},Math.round(c.a/2.55)+'%');
+  const apply=()=>{ const h=pick.value; const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16); let a=+alpha.value; if(a===0 && document.activeElement===pick){ a=255; alpha.value=255; } pct.textContent=Math.round(a/2.55)+'%'; el.setAttribute(key,String(packColor(a,r,g,b))); changed(); };
+  pick.addEventListener('input',apply); alpha.addEventListener('input',apply);
+  return H('div',{class:'colf'},pick,alpha,pct);
+}
+function imageField(el,key){
+  const v=A(el,key)||'';
+  const s=H('select',{onfocus:pushUndo,onchange:()=>{ el.setAttribute(key,s.value); changed(); }});
+  s.append(H('option',{value:'',selected:!v},'— none —'));
+  const urls=elems(imagesEl(),'Image').map(i=>A(i,'Url'));
+  if(v && !urls.includes(v)) s.append(H('option',{value:v,selected:true},imgLabel(v)));
+  for(const u of urls) s.append(H('option',{value:u,selected:u===v},imgLabel(u)));
+  const up=H('button',{class:'icon',title:'Upload a new image',onclick:()=>pickImage((url)=>{ pushUndo(); el.setAttribute(key,url); changed(true); })},'⬆');
+  return H('div',{class:'imgf'},s,up);
+}
+function condField(el,key){
+  const parts=(A(el,key)||'-1**0**0').split('**'); let [ci,op,v]=[+parts[0],parts[1]||'0',parts[2]||'0'];
+  const write=()=>{ el.setAttribute(key,`${ci}**${op}**${v}`); changed(); };
+  const chb=H('button',{class:'chbtn',title:'Channel',onclick:(e)=>openChannelPop(e.currentTarget,ci,(i)=>{ pushUndo(); ci=i; write(); chb.textContent=i<0?'— none —':chName(i); }, true)}, ci<0?'— none —':chName(ci));
+  const os=H('select',{onfocus:pushUndo,onchange:()=>{ op=os.value; write(); }}); for(const [o,lab] of OPS) os.append(H('option',{value:o,selected:o===op},lab));
+  const vi=H('input',{type:'number',step:1,value:v,title:'Whole number: compared with the channel value',onfocus:pushUndo,oninput:()=>{ v=String(Math.round(+vi.value||0)); write(); }});
+  return H('div',{class:'condf'},chb,os,vi);
+}
+
+/* ---------- channel picker ---------- */
+let popCb=null, popHL=-1;
+function openChannelPop(anchor, current, cb, allowNone){
+  popCb=cb; const pop=$('#pop'); pop.classList.add('show');
+  const r=anchor.getBoundingClientRect();
+  pop.style.left=Math.max(8,Math.min(window.innerWidth-370, r.right-360))+'px';
+  pop.style.top=Math.max(8,Math.min(window.innerHeight-pop.offsetHeight-8, r.bottom+4))+'px';
+  const s=$('#popSearch'); s.value=''; pop.dataset.none=allowNone?'1':'1'; fillPop(current); s.focus();
+}
+function fillPop(current){
+  const q=$('#popSearch').value.trim().toLowerCase(); const box=$('#popOpts'); box.innerHTML=''; let grp=null, n=0; popHL=-1;
+  const addOpt=(c)=>{ const o=H('div',{class:'opt'+(c.i===current?' hl':''),onclick:()=>{ const f=popCb; closePop(); f&&f(c.i); }},
+    H('span',{class:'ix'},c.i<0?'':'#'+c.i), H('span',null,c.tName||c.name, c.tName?H('span',{class:'u',style:'margin-left:6px'},c.tBase):null), H('span',{class:'u'},c.i<0?'':chUnit(c.i))); box.append(o); };
+  const match=(c)=>!q || (c.tName||'').toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || String(c.i)===q || (chUnit(c.i)||'').toLowerCase()===q || c.grp.toLowerCase().includes(q);
+  if(!q) addOpt({i:-1,name:'— none —',unit:''});
+  const mine=CH_LIST.filter(c=>c.tName && match(c));
+  if(mine.length){ box.append(H('div',{class:'grp',style:'color:var(--accent2)'},'Your car (from tune)')); for(const c of mine.sort((a,b)=>a.tName.localeCompare(b.tName))) addOpt(c); }
+  for(const c of CH_LIST){
+    if(!match(c)) continue;
+    if(c.grp!==grp){ grp=c.grp; box.append(H('div',{class:'grp'},grp)); }
+    addOpt(c); if(++n>600) break;
+  }
+  if(!n && q) box.append(H('div',{class:'hint',style:'padding:8px'},'No channels match.'));
+  const hl=box.querySelector('.hl'); if(hl) hl.scrollIntoView({block:'center'});
+}
+function closePop(){ $('#pop').classList.remove('show'); popCb=null; }
+$('#popSearch').addEventListener('input',()=>fillPop(null));
+$('#popSearch').addEventListener('keydown',(e)=>{
+  const opts=[...$('#popOpts').querySelectorAll('.opt')];
+  if(e.key==='Escape'){ closePop(); }
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); popHL=Math.max(0,Math.min(opts.length-1, popHL+(e.key==='ArrowDown'?1:-1))); opts.forEach((o,i)=>o.classList.toggle('hl',i===popHL)); opts[popHL]&&opts[popHL].scrollIntoView({block:'nearest'}); }
+  else if(e.key==='Enter'){ const o=opts[popHL>=0?popHL:0]; o&&o.click(); }
+});
+document.addEventListener('pointerdown',(e)=>{ if($('#pop').classList.contains('show') && !e.target.closest('#pop') && !e.target.closest('.chbtn')) closePop(); });
+
+/* ====================================================================
+   Undo / autosave
+   ==================================================================== */
+function snapshot(){ return new XMLSerializer().serializeToString(doc); }
+function pushUndo(){ if(!doc) return; const s=snapshot(); if(undoStack.length && undoStack[undoStack.length-1].s===s) return; undoStack.push({s,o:orient,i:scrIdx}); if(undoStack.length>80) undoStack.shift(); redoStack.length=0; updateUndoBtns(); }
+function restore(st){ doc=parseXml(st.s); orient=st.o; scrIdx=Math.min(st.i, Math.max(0,screens().length-1)); sel=sel.filter(i=>i<items().length); rebuildImgCache(); renderAll(); scheduleSave(); }
+function undo(){ if(!undoStack.length) return; let st=undoStack.pop(); const cur=snapshot(); if(st.s===cur){ if(!undoStack.length){ updateUndoBtns(); return; } redoStack.push(st); st=undoStack.pop(); } else redoStack.push({s:cur,o:orient,i:scrIdx}); restore(st); }
+function redo(){ if(!redoStack.length) return; undoStack.push({s:snapshot(),o:orient,i:scrIdx}); restore(redoStack.pop()); }
+function updateUndoBtns(){ $('#undoBtn').disabled=!undoStack.length; $('#redoBtn').disabled=!redoStack.length; }
+let saveT=null;
+function scheduleSave(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('mecu.autosave', snapshot()); localStorage.setItem('mecu.autosave.meta', JSON.stringify({orient, scrIdx, dev:dev.id, devCustom:dev.id==='custom'?dev:null, t:Date.now()})); status('Autosaved in this browser'); }catch(e){ status('Autosave failed (layout too big for browser storage). Use Save .mecu.'); } }, 800); }
+
+/* ====================================================================
+   Document ops
+   ==================================================================== */
+function parseXml(str){
+  const d=new DOMParser().parseFromString(str,'application/xml');
+  if(d.getElementsByTagName('parsererror').length) throw new Error('Not a valid layout file (XML error).');
+  return d;
+}
+function loadDoc(str, opts={}){
+  const d=parseXml(str);
+  if(!d.getElementsByTagName('LandscapeScreens').length && !d.getElementsByTagName('PortraitScreens').length) throw new Error('This file has no MDash screens in it.');
+  doc=d; sel=[]; previewState={}; undoStack.length=0; redoStack.length=0;
+  orient=opts.orient||'LandscapeScreens'; scrIdx=opts.scrIdx||0;
+  if(!screens().length && screens(other(orient)).length) orient=other(orient);
+  scrIdx=Math.min(scrIdx, Math.max(0,screens().length-1));
+  rebuildImgCache(); renderAll();
+}
+const other = o => o==='LandscapeScreens'?'PortraitScreens':'LandscapeScreens';
+function uuid(){ return (crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);})); }
+function newFromTemplate(name){
+  // A blank layout still needs MDash's widget templates (ItemTypes): take them from a built-in theme,
+  // or failing that from the layout that's open now.
+  let src=name==='__blank' ? (DATA.themes['Theme 1']||Object.values(DATA.themes)[0]||(doc&&new XMLSerializer().serializeToString(doc))) : DATA.themes[name];
+  if(!src){ toast('Load the MDash APK (or open a .mecu) first: a new layout needs MDash\'s widget templates.'); return; }
+  loadDoc(src);
+  const root=rootEl();
+  if(name==='__blank'){
+    for(const o of ['LandscapeScreens','PortraitScreens']){ const sc=screens(o); sc.forEach((s,i)=>{ if(i>0) s.remove(); else for(const it of items(s)) it.remove(); }); }
+    root.setAttribute('Name','My Dash');
+  } else root.setAttribute('Name', 'My '+name);
+  root.setAttribute('Guid', uuid());
+  renderAll(); scheduleSave(); status('New layout from '+(name==='__blank'?'blank':name));
+}
+function exportMecu(){
+  if(!doc) return;
+  const root=rootEl();
+  let name=($('#themeName').value||'My Dash').trim(); root.setAttribute('Name',name);
+  const g=A(root,'Guid')||A(root,'GUID'); if(!g || /^theme\d$/.test(g)) root.setAttribute('Guid',uuid());
+  const xml=new XMLSerializer().serializeToString(doc);
+  const blob=new Blob([xml],{type:'text/xml'});
+  const a=H('a',{href:URL.createObjectURL(blob),download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mecu'});
+  document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
+  scheduleSave(); toast('Saved '+a.download+' — copy it to your phone and import it in MDash.');
+}
+function addItem(def){
+  if(!curScreen()){ toast('Add a screen first.'); return; }
+  pushUndo();
+  const tmpl=elems(def,'DashoItem')[0];
+  let el;
+  if(tmpl) el=tmpl.cloneNode(true);
+  else {
+    el=doc.createElement('DashoItem');
+    const base={DashoType:A(def,'Index'),CustomType:A(def,'GUID'),BackgroundColor:'0',Url:'',PermissionsAllowChangeType:'True',PermissionsAllowResize:'True',SizeW:'15%w',SizeH:'15%w',BorderBorderColor:'0',BorderBorderWidth:'0d',RoundedRoundHorizontal:'0p',RoundedRoundVertical:'0p',PermissionsAllowDrag:'True',PermissionsAllowRotate:'True',PositionAngle:'0',PermissionsAllowDelete:'True'};
+    for(const k in base) el.setAttribute(k,base[k]);
+  }
+  const {w,h}=scrSize(); const r=itemRect(el,w,h);
+  el.setAttribute('PositionX', fmt(px2u(Math.max(0,(w-r.w)/2),'%w',w,h,'x'))+'%w');
+  el.setAttribute('PositionY', fmt(px2u(Math.max(0,(h-r.h)/2),'%h',w,h,'y'))+'%h');
+  if(!has(el,'PositionAngle')) el.setAttribute('PositionAngle','0');
+  curScreen().append(el);
+  sel=[items().length-1]; changed(true);
+}
+function deleteSel(){ if(!sel.length) return; pushUndo(); const its=items(); sel.map(i=>its[i]).forEach(e=>e.remove()); sel=[]; changed(true); }
+function duplicateSel(){ if(!sel.length) return; pushUndo(); const its=items(); const {w,h}=scrSize(); const off=12*dev.d; const scr=curScreen(); const n0=its.length;
+  sel.forEach(i=>{ const c=its[i].cloneNode(true); const r=itemRect(c,w,h); setLenPx(c,'PositionX',r.x+off,w,h,'x'); setLenPx(c,'PositionY',r.y+off,w,h,'y'); scr.append(c); });
+  sel=sel.map((_,k)=>n0+k); changed(true); }
+function copySel(){ const its=items(); clipboard=sel.map(i=>its[i].cloneNode(true)); if(clipboard.length) status(`Copied ${clipboard.length} widget(s)`); }
+function paste(){ if(!clipboard.length||!curScreen()) return; pushUndo(); const n0=items().length; for(const c of clipboard) curScreen().append(doc.importNode(c,true)); sel=clipboard.map((_,k)=>n0+k); changed(true); }
+function toggleSel(i){ const k=sel.indexOf(i); if(k>=0) sel.splice(k,1); else sel.push(i); }
+function selectionChanged(){ drawOverlay(); renderLayers(); renderProps(); renderAlignBar(); }
+function zMove(dir){ if(sel.length!==1) return; const its=items(); const i=sel[0]; const j=i+dir; if(j<0||j>=its.length) return; pushUndo();
+  const el=its[i]; if(dir>0) its[j].after(el); else its[j].before(el); sel=[j]; changed(true); }
+
+/* align */
+function rects(){ const {w,h}=scrSize(); const its=items(); return sel.map(i=>({i,el:its[i],...itemRect(its[i],w,h)})); }
+function writePos(r,x,y){ const {w,h}=scrSize(); if(x!=null) setLenPx(r.el,'PositionX',x,w,h,'x'); if(y!=null) setLenPx(r.el,'PositionY',y,w,h,'y'); }
+function align(m){
+  const rs=rects(); if(!rs.length) return; pushUndo(); const {w,h}=scrSize();
+  let b; if(rs.length===1) b={l:0,t:0,r:w,b:h}; else b={l:Math.min(...rs.map(r=>r.x)),t:Math.min(...rs.map(r=>r.y)),r:Math.max(...rs.map(r=>r.x+r.w)),b:Math.max(...rs.map(r=>r.y+r.h))};
+  for(const r of rs){ if(m==='l') writePos(r,b.l); if(m==='r') writePos(r,b.r-r.w); if(m==='c') writePos(r,(b.l+b.r)/2-r.w/2);
+    if(m==='t') writePos(r,null,b.t); if(m==='b') writePos(r,null,b.b-r.h); if(m==='m') writePos(r,null,(b.t+b.b)/2-r.h/2); }
+  changed(); drawOverlay(); renderProps();
+}
+function distribute(ax){
+  const rs=rects(); if(rs.length<3) return; pushUndo();
+  const P=ax==='x'?'x':'y', D=ax==='x'?'w':'h'; rs.sort((a,b)=>a[P]-b[P]);
+  const first=rs[0], last=rs[rs.length-1]; const total=rs.reduce((s,r)=>s+r[D],0); const gap=((last[P]+last[D])-first[P]-total)/(rs.length-1);
+  let pos=first[P]; for(const r of rs){ if(ax==='x') writePos(r,pos); else writePos(r,null,pos); pos+=r[D]+gap; }
+  changed(); drawOverlay(); renderProps();
+}
+function matchSize(d){ const rs=rects(); if(rs.length<2) return; pushUndo(); const {w,h}=scrSize(); const ref=rs[0];
+  for(const r of rs.slice(1)){ if(d==='w') setLenPx(r.el,'SizeW',ref.w,w,h,'x'); else setLenPx(r.el,'SizeH',ref.h,w,h,'y'); } changed(); drawOverlay(); }
+
+/* screens */
+function screensEl(){ let s=section(orient); if(!s){ s=doc.createElement(orient); rootEl().append(s); } return s; }
+function addScreen(dup){
+  pushUndo(); const cur=curScreen(); let n;
+  if(cur) n=cur.cloneNode(!!dup);
+  else { const any=screens(other(orient))[0]; n=any?any.cloneNode(false):doc.createElement('DashoScreen'); if(!any){ n.setAttribute('DashoType','-1'); n.setAttribute('CustomType','MainTypes-1'); n.setAttribute('BackgroundColor','-16777216'); n.setAttribute('Url',''); n.setAttribute('PermissionsAllowAdd','True'); } }
+  if(cur) cur.after(n); else screensEl().append(n);
+  scrIdx=screens().indexOf(n); sel=[]; changed(true);
+}
+function delScreen(){ const s=curScreen(); if(!s) return; if(screens().length<=1){ toast('A layout needs at least one screen per orientation.'); return; }
+  if(items(s).length && !confirm(`Delete Screen ${scrIdx+1} and its ${items(s).length} widgets?`)) return;
+  pushUndo(); s.remove(); scrIdx=Math.max(0,scrIdx-1); sel=[]; changed(true); }
+function moveScreen(dir){ const sc=screens(); const j=scrIdx+dir; if(j<0||j>=sc.length) return; pushUndo(); if(dir>0) sc[j].after(sc[scrIdx]); else sc[j].before(sc[scrIdx]); scrIdx=j; changed(true); }
+
+/* images */
+function pickImage(cb){ const inp=$('#imgIn'); inp.value=''; inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; try{ const url=await addImageFile(f); cb&&cb(url); renderImages(); }catch(e){ toast('Could not read image: '+e.message); } }; inp.click(); }
+function addImageFile(file){
+  return new Promise((res,rej)=>{
+    const fr=new FileReader(); fr.onerror=()=>rej(fr.error);
+    fr.onload=()=>{ const img=new Image(); img.onerror=()=>rej(new Error('unsupported image'));
+      img.onload=()=>{ const max=1600; let w=img.naturalWidth||512, h=img.naturalHeight||512; const k=Math.min(1,max/Math.max(w,h));
+        const cv=document.createElement('canvas'); cv.width=Math.round(w*k); cv.height=Math.round(h*k); cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+        const data=cv.toDataURL('image/png').split(',')[1];
+        let base=(file.name.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_-]+/g,'_')||'image').slice(0,40);
+        const used=new Set(elems(imagesEl(),'Image').map(i=>A(i,'Url'))); let url=IMG_PREFIX+base+'.png', n=2; while(used.has(url)) url=IMG_PREFIX+base+'_'+(n++)+'.png';
+        pushUndo(); const im=doc.createElement('Image'); im.setAttribute('Url',url); im.setAttribute('Data',data); imagesEl().append(im);
+        rebuildImgCache(); scheduleSave(); status('Added image '+imgLabel(url)); res(url); };
+      img.src=fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+function removeImage(url){
+  const users=[...rootEl().getElementsByTagName('DashoItem'),...rootEl().getElementsByTagName('DashoScreen')].filter(e=>[...e.attributes].some(a=>a.value===url));
+  if(users.length && !confirm(`This image is used by ${users.length} widget(s)/screen(s). Remove it anyway?`)) return;
+  pushUndo(); for(const im of elems(imagesEl(),'Image')) if(A(im,'Url')===url) im.remove(); rebuildImgCache(); changed(true);
+}
+
+/* ====================================================================
+   Canvas interaction
+   ==================================================================== */
+const svg=$('#cv');
+function svgPt(e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+let drag=null;
+svg.addEventListener('pointerdown',(e)=>{
+  if(!doc||e.button!==0) return; closePop();
+  const p=svgPt(e); const hEl=e.target.closest('[data-h]'); const g=e.target.closest('[data-i]');
+  if(hEl && sel.length===1){ startResize(hEl.getAttribute('data-h'),p); }
+  else if(g){ const i=+g.getAttribute('data-i'); if(e.shiftKey||e.ctrlKey){ toggleSel(i); selectionChanged(); if(!sel.includes(i)) return; } else if(!sel.includes(i)){ sel=[i]; selectionChanged(); } startMove(p, e.altKey); }
+  else { if(!e.shiftKey){ sel=[]; selectionChanged(); } drag={mode:'marquee',p0:p,base:[...sel]}; }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',(e)=>{ if(!drag) return; const p=svgPt(e);
+  if(drag.mode==='move') doMove(p, e.shiftKey); else if(drag.mode==='resize') doResize(p, e.shiftKey); else if(drag.mode==='marquee') doMarquee(p); });
+svg.addEventListener('pointerup',(e)=>{ if(!drag) return; const d=drag; drag=null; clearGuides();
+  if(d.mode==='move' && d.moved){ pushUndo(); d.rs.forEach(r=>writePos(r, r.x+d.dx, r.y+d.dy)); changed(); renderProps(); }
+  else if(d.mode==='resize' && d.moved){ changed(); renderProps(); }
+  else if(d.mode==='marquee'){ const m=$('#marq'); if(m) m.remove(); selectionChanged(); }
+  else drawOverlay();
+});
+svg.addEventListener('dblclick',(e)=>{ const g=e.target.closest('[data-i]'); if(!g) return; const el=items()[+g.getAttribute('data-i')]; if(el&&has(el,'SelectedVehicleParamater')){ const b=$('#props .chbtn'); if(b) b.click(); } });
+function startMove(p){ const rs=rects(); drag={mode:'move',p0:p,rs,dx:0,dy:0,moved:false,
+  bb:{x:Math.min(...rs.map(r=>r.x)),y:Math.min(...rs.map(r=>r.y)),r:Math.max(...rs.map(r=>r.x+r.w)),b:Math.max(...rs.map(r=>r.y+r.h))}}; }
+function snapTargets(exclude){ const {w,h}=scrSize(); const xs=[0,w/2,w], ys=[0,h/2,h]; const its=items();
+  its.forEach((el,i)=>{ if(exclude.includes(i)) return; const r=itemRect(el,w,h); xs.push(r.x,r.x+r.w/2,r.x+r.w); ys.push(r.y,r.y+r.h/2,r.y+r.h); }); return {xs,ys}; }
+function doMove(p, noSnap){
+  let dx=p.x-drag.p0.x, dy=p.y-drag.p0.y;
+  if(!drag.moved && Math.hypot(dx,dy)*view.k<3) return; drag.moved=true;
+  const guides=[];
+  if(snapOn && !noSnap){
+    const t=drag.t||(drag.t=snapTargets(sel)); const th=7/view.k; const b=drag.bb;
+    const cand=(vals,targets)=>{ let best=null; for(const v of vals) for(const tt of targets){ const d=tt-v; if(Math.abs(d)<th && (!best||Math.abs(d)<Math.abs(best.d))) best={d,at:tt}; } return best; };
+    const bx=cand([b.x+dx,(b.x+b.r)/2+dx,b.r+dx],t.xs), by=cand([b.y+dy,(b.y+b.b)/2+dy,b.b+dy],t.ys);
+    if(bx){ dx+=bx.d; guides.push(['x',bx.at]); } if(by){ dy+=by.d; guides.push(['y',by.at]); }
+  }
+  drag.dx=dx; drag.dy=dy;
+  const layer=$('#items'); const {w,h}=scrSize();
+  for(const r of drag.rs){ const g=layer.querySelector(`[data-i="${r.i}"]`); if(!g) continue; const ang=+A(r.el,'PositionAngle')||0;
+    g.setAttribute('transform',`translate(${r.x+dx},${r.y+dy})`+(ang?` rotate(${ang},${r.w/2},${r.h/2})`:'')); }
+  const ov=$('#overlay'); ov.setAttribute('transform',`translate(${dx},${dy})`);
+  showGuides(guides);
+  $('#selInfo').textContent=`x ${fmt((drag.bb.x+dx)/dev.d)} · y ${fmt((drag.bb.y+dy)/dev.d)} dp`;
+}
+function startResize(hd,p){ const r=rects()[0]; drag={mode:'resize',hd,p0:p,r,moved:false,square:[7,9].includes(typeOf(r.el))}; }
+function doResize(p, keepAspect){
+  const d=drag, r=d.r; let dx=p.x-d.p0.x, dy=p.y-d.p0.y;
+  const ang=(+A(r.el,'PositionAngle')||0)*Math.PI/180; if(ang){ const c=Math.cos(-ang), s=Math.sin(-ang); [dx,dy]=[dx*c-dy*s, dx*s+dy*c]; }
+  if(!d.moved){ if(Math.hypot(dx,dy)*view.k<2) return; pushUndo(); d.moved=true; }
+  let x=r.x,y=r.y,w=r.w,h=r.h; const hd=d.hd; const min=4*dev.d;
+  if(hd.includes('e')) w=Math.max(min,r.w+dx); if(hd.includes('s')) h=Math.max(min,r.h+dy);
+  if(hd.includes('w')){ w=Math.max(min,r.w-dx); x=r.x+r.w-w; } if(hd.includes('n')){ h=Math.max(min,r.h-dy); y=r.y+r.h-h; }
+  if(d.square!==keepAspect){ const ar=r.w/r.h; if(hd==='n'||hd==='s') w=h*ar; else if(hd==='e'||hd==='w') h=w/ar; else { if(w/ar>h) h=w/ar; else w=h*ar; } if(hd.includes('w')) x=r.x+r.w-w; if(hd.includes('n')) y=r.y+r.h-h; }
+  const g8=snapOn?dev.d*2:0; if(g8){ w=Math.round(w/g8)*g8||w; h=d.square!==keepAspect? w*(r.h/r.w) : (Math.round(h/g8)*g8||h); }
+  const {w:sw,h:sh}=scrSize();
+  setLenPx(r.el,'SizeW',w,sw,sh,'x'); setLenPx(r.el,'SizeH',h,sw,sh,'y'); writePos(r,x,y);
+  const layer=$('#items'); const old=layer.querySelector(`[data-i="${sel[0]}"]`); const defs=$('#cv defs');
+  const ng=drawItem(r.el,sw,sh,defs,sel[0]); if(old) old.replaceWith(ng); drawOverlay();
+}
+function doMarquee(p){
+  const x=Math.min(p.x,drag.p0.x), y=Math.min(p.y,drag.p0.y), w=Math.abs(p.x-drag.p0.x), h=Math.abs(p.y-drag.p0.y);
+  let m=$('#marq'); if(!m){ m=S('rect',{id:'marq',fill:'rgba(63,167,255,.12)',stroke:'#3fa7ff','stroke-width':1/view.k,'stroke-dasharray':`${4/view.k} ${3/view.k}`}); $('#guides').append(m); }
+  m.setAttribute('x',x); m.setAttribute('y',y); m.setAttribute('width',w); m.setAttribute('height',h);
+  const {w:sw,h:sh}=scrSize(); const hit=[]; items().forEach((el,i)=>{ const r=itemRect(el,sw,sh); if(r.x<x+w && r.x+r.w>x && r.y<y+h && r.y+r.h>y) hit.push(i); });
+  sel=[...new Set([...drag.base,...hit])]; drawOverlay();
+}
+function showGuides(gs){ const G=$('#guides'); [...G.querySelectorAll('.gl')].forEach(n=>n.remove()); const {w,h}=scrSize();
+  for(const [ax,v] of gs) G.append(S('line',{class:'gl',x1:ax==='x'?v:0,x2:ax==='x'?v:w,y1:ax==='y'?v:0,y2:ax==='y'?v:h,stroke:'#ff3fa4','stroke-width':1.2/view.k,'stroke-dasharray':`${5/view.k} ${4/view.k}`})); }
+function clearGuides(){ const G=$('#guides'); if(G) [...G.querySelectorAll('.gl')].forEach(n=>n.remove()); const ov=$('#overlay'); if(ov) ov.removeAttribute('transform'); }
+
+/* keyboard */
+let nudgeT=null;
+document.addEventListener('keydown',(e)=>{
+  const tag=(e.target.tagName||'').toLowerCase(); const typing=tag==='input'||tag==='select'||tag==='textarea';
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); exportMecu(); return; }
+  if(mod && e.key.toLowerCase()==='o'){ e.preventDefault(); $('#openBtn').click(); return; }
+  if(typing) return;
+  if(mod && e.key.toLowerCase()==='z' && !e.shiftKey){ e.preventDefault(); undo(); return; }
+  if(mod && (e.key.toLowerCase()==='y' || (e.key.toLowerCase()==='z'&&e.shiftKey))){ e.preventDefault(); redo(); return; }
+  if(mod && e.key.toLowerCase()==='c'){ copySel(); return; }
+  if(mod && e.key.toLowerCase()==='v'){ e.preventDefault(); paste(); return; }
+  if(mod && e.key.toLowerCase()==='d'){ e.preventDefault(); duplicateSel(); return; }
+  if(mod && e.key.toLowerCase()==='a'){ e.preventDefault(); sel=items().map((_,i)=>i); selectionChanged(); return; }
+  if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); deleteSel(); return; }
+  if(e.key==='Escape'){ sel=[]; selectionChanged(); return; }
+  const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if(arrows[e.key] && sel.length){ e.preventDefault(); if(!nudgeT) pushUndo(); clearTimeout(nudgeT); nudgeT=setTimeout(()=>{nudgeT=null;},700);
+    const st=(e.shiftKey?10:1)*dev.d; const [ax,ay]=arrows[e.key]; for(const r of rects()) writePos(r,r.x+ax*st,r.y+ay*st); changed(); drawOverlay(); renderProps(); }
+});
+
+/* ====================================================================
+   Toolbar wiring
+   ==================================================================== */
+function status(t){ $('#status').textContent=t; }
+let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',3800); status(t); }
+function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; const b=H('div',{class:'btns'}); for(const [lab,fn,primary] of buttons) b.append(H('button',{class:primary?'primary':'',onclick:()=>{ if(fn&&fn()===false) return; $('#modal').classList.remove('show'); }},lab)); box.append(b); $('#modal').classList.add('show'); }
+
+(function initToolbar(){
+  const ns=$('#newSel'); fillNewSel();
+  $('#apkBtn').addEventListener('click',()=>{ const f=$('#apkIn'); f.value=''; f.click(); });
+  $('#apkIn').addEventListener('change',()=>{ const f=$('#apkIn').files[0]; if(f) importMdashFile(f); });
+  ns.addEventListener('change',()=>{ const v=ns.value; ns.value=''; if(!v) return; if(doc && undoStack.length && !confirm('Start a new layout? Unsaved changes in the current one will be lost (download it first with Save .mecu).')) return; newFromTemplate(v); });
+  $('#openBtn').addEventListener('click',()=>{ const f=$('#fileIn'); f.value=''; f.click(); });
+  $('#fileIn').addEventListener('change',()=>{ const f=$('#fileIn').files[0]; if(f) openFile(f); });
+  $('#saveBtn').addEventListener('click',exportMecu);
+  $('#tuneBtn').addEventListener('click',(e)=>{ if(e.shiftKey && TUNE){ applyTune(null); localStorage.removeItem('mecu.tune'); renderAll(); toast('Tune names removed'); return; } const f=$('#tuneIn'); f.value=''; f.click(); });
+  $('#tuneIn').addEventListener('change',()=>{ const f=$('#tuneIn').files[0]; if(f) importTuneFile(f); });
+  $('#themeName').addEventListener('change',()=>{ pushUndo(); rootEl().setAttribute('Name',$('#themeName').value.trim()||'My Dash'); scheduleSave(); });
+  for(const b of $('#orientSeg').children) b.addEventListener('click',()=>{ orient=b.dataset.o; scrIdx=0; sel=[]; previewState={}; renderAll(); });
+  const ds=$('#devSel'); for(const d of DEVICES) ds.append(H('option',{value:d.id},d.name));
+  ds.addEventListener('change',()=>{ const d=DEVICES.find(x=>x.id===ds.value); if(d.id==='custom'){ customDevice(); return; } dev=Object.assign({},d); localStorage.setItem('mecu.dev',JSON.stringify(dev)); renderAll(); });
+  $('#prevVal').addEventListener('input',()=>{ preview=$('#prevVal').value/100; renderCanvas(); });
+  $('#snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; $('#snapBtn').classList.toggle('on',snapOn); status(snapOn?'Snapping on':'Snapping off (hold Shift while dragging to bypass temporarily)'); });
+  $('#undoBtn').addEventListener('click',undo); $('#redoBtn').addEventListener('click',redo);
+  $('#helpBtn').addEventListener('click',showHelp);
+  $('#scrAdd').addEventListener('click',()=>addScreen(false)); $('#scrDup').addEventListener('click',()=>addScreen(true));
+  $('#scrDel').addEventListener('click',delScreen); $('#scrUp').addEventListener('click',()=>moveScreen(-1)); $('#scrDown').addEventListener('click',()=>moveScreen(1));
+  $('#zUp').addEventListener('click',()=>zMove(1)); $('#zDown').addEventListener('click',()=>zMove(-1));
+  $('#imgAdd').addEventListener('click',()=>pickImage(()=>{}));
+  window.addEventListener('resize',()=>{ if(doc){ sizeCanvas(); drawOverlay(); } });
+  document.addEventListener('dragover',e=>e.preventDefault());
+  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)) importMdashFile(f); else if(/\.(mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
+  $('#modal').addEventListener('pointerdown',e=>{ if(e.target.id==='modal') $('#modal').classList.remove('show'); });
+})();
+function fillNewSel(){ const ns=$('#newSel'); while(ns.options.length>1) ns.remove(1);
+  ns.append(H('option',{value:'__blank'},'Blank layout'));
+  for(const n of Object.keys(DATA.themes).sort()) ns.append(H('option',{value:n},'Template: '+n)); }
+function customDevice(){
+  modal(`<h2>Custom screen</h2><p>Enter the phone or tablet's screen resolution in pixels and its density (dp scale). You can find these with an app such as "Device Info" (density = dpi ÷ 160).</p>
+   <div class="grid2"><label class="hint">Width px<input type="number" id="cdW" value="${dev.w}"></label><label class="hint">Height px<input type="number" id="cdH" value="${dev.h}"></label>
+   <label class="hint">Density (e.g. 2.75)<input type="number" id="cdD" step="0.025" value="${dev.d}"></label></div>`,
+   [['Cancel',()=>{ $('#devSel').value=dev.id; }],['Apply',()=>{ const w=+$('#cdW').value,h=+$('#cdH').value,d=+$('#cdD').value; if(!(w>100&&h>100&&d>0.3)){ toast('Enter a valid size and density.'); return false; } dev={id:'custom',name:'Custom',w,h,d}; const c=DEVICES.find(x=>x.id==='custom'); Object.assign(c,{w,h,d,name:`Custom — ${w}×${h} @${d}x`}); $('#devSel').options[DEVICES.indexOf(c)].text=c.name; $('#devSel').value='custom'; localStorage.setItem('mecu.dev',JSON.stringify(dev)); renderAll(); },true]]);
+}
+function openFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ loadDoc(String(fr.result)); scheduleSave(); toast('Opened '+f.name); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
+function showHelp(){
+  modal(`<h2>How this works</h2>
+  <p>Build your dashboard here, click <b>Save .mecu</b>, copy the file to your phone, then import it in MDash from its layout settings. You don't need the ECU connected to import or look at a layout.</p>
+  <p><b>Canvas:</b> click to select · Shift-click or drag a box for several · drag to move (pink guides snap to edges and centres, hold Shift to skip snapping) · handles resize (gauges stay round, Shift toggles) · double-click a widget to choose its channel.</p>
+  <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1dp (Shift = 10dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across screens) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
+  <p><b>MDash data:</b> the channel list and built-in templates come from your own copy of the MDash Android app. Click <b>Load MDash APK</b> (or drop the .apk on the page) once, and again whenever MDash updates.</p>
+  <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top, and labels preview with your names and units. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
+  <p><b>Sizes:</b> each value keeps its unit. dp scales with screen density; %W/%H scale with the screen (or with the widget, for parts inside it). Pick the device that matches your phone so the preview is to scale.</p>
+  <p><b>Preview:</b> the canvas draws gauges from the same settings MDash uses, but it's an approximation: check the result on the phone. "MDash image" boxes are pictures built into the app that the editor can't show.</p>
+  <p class="hint">Your work autosaves in this browser. Use Save .mecu to keep a real copy.</p>`, [['Got it',null,true]]);
+}
+
+/* ====================================================================
+   Boot
+   ==================================================================== */
+(async function boot(){
+  if(!hasMdashData()){ try{ const d=await idbGet('mdash'); if(d&&d.channels&&d.channels.length){ setData(d); fillNewSel(); } }catch(e){ console.warn(e); } }
+  updateApkBtn();
+  try{ const sd=JSON.parse(localStorage.getItem('mecu.dev')||'null'); if(sd&&sd.w){ dev=sd; if(sd.id==='custom'){ const c=DEVICES.find(x=>x.id==='custom'); Object.assign(c,{w:sd.w,h:sd.h,d:sd.d,name:`Custom — ${sd.w}×${sd.h} @${sd.d}x`}); $('#devSel').options[DEVICES.indexOf(c)].text=c.name; } } }catch(e){}
+  $('#devSel').value=dev.id||'p20';
+  try{ const t=JSON.parse(localStorage.getItem('mecu.tune')||'null'); if(t&&t.map) applyTune(t); else updateTuneChip(); }catch(e){ updateTuneChip(); }
+  const saved=localStorage.getItem('mecu.autosave');
+  let meta={}; try{ meta=JSON.parse(localStorage.getItem('mecu.autosave.meta')||'{}'); }catch(e){}
+  try{
+    if(saved){ loadDoc(saved,{orient:meta.orient,scrIdx:meta.scrIdx}); status('Restored your last session (autosave)'); }
+    else if(DATA.themes['Theme 1']){ newFromTemplate('Theme 1'); undoStack.length=0; updateUndoBtns(); showHelp(); }
+  }catch(e){ console.error(e); if(DATA.themes['Theme 1']) newFromTemplate('Theme 1'); }
+  if(!hasMdashData() && !saved) showWelcome();
+  window.__mecu={ get doc(){return doc;}, loadDoc, snapshot, exportString:()=>new XMLSerializer().serializeToString(doc), get DATA(){return DATA;}, readMdashApk };
+})();
+</script>
+</body>
+</html>
