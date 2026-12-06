@@ -23,8 +23,11 @@ button.on{border-color:var(--accent);color:var(--accent)}
 select,input[type=text],input[type=number]{background:#0c0e12;border:1px solid var(--line);border-radius:var(--r);padding:4px 6px;min-width:0}
 input[type=number]{width:100%}
 input:focus,select:focus{outline:1px solid var(--accent);border-color:var(--accent)}
-#app{display:grid;grid-template-rows:46px 1fr 24px;height:100%}
-header{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+#app{display:grid;grid-template-rows:46px minmax(0,1fr) 24px;grid-template-columns:minmax(0,1fr);height:100%}
+header{display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+header>*{flex-shrink:0}
+header .grow{flex-shrink:1;min-width:0}
+#devSel{max-width:220px}
 header .brand{font-weight:700;letter-spacing:.3px;margin-right:6px}
 header .brand span{color:var(--accent)}
 header .sep{width:1px;height:24px;background:var(--line);margin:0 2px}
@@ -49,7 +52,8 @@ aside{background:var(--panel);overflow:auto;min-height:0}
 .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .sub{color:var(--dim);font-size:11px}
 .tools{display:flex;gap:4px;flex-wrap:wrap}
-.palette{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.palette{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px}
+#left{overflow-x:hidden}
 .palette button{text-align:left;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 #stage{position:relative;overflow:hidden;background:
   radial-gradient(circle at 50% 40%,#1a1e27 0,#0d0f13 70%);display:flex;align-items:center;justify-content:center;min-width:0}
@@ -126,6 +130,24 @@ footer .grow{flex:1}
 #simBar .dim{color:var(--dim);font-size:12px}
 #simBar button[id^=simF_].on{border-color:var(--danger);color:var(--danger)}
 #simRead{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+#simTune{color:#6b7385;font-size:11px}
+/* narrower windows (laptops, Windows display scaling) */
+@media (max-width:1500px){
+  header{gap:5px;padding:0 6px}
+  header .brand span{display:none}
+  .hideNarrow{display:none}
+  #themeName{width:110px}
+  #devSel{max-width:150px}
+  #prevVal{width:70px!important}
+  #main{grid-template-columns:220px minmax(0,1fr) 300px}
+  .fields{grid-template-columns:88px minmax(0,1fr)}
+  .sec h3 button.icon{min-width:22px;padding:2px 4px}
+  .sec h3{gap:3px}
+}
+@media (max-width:1150px){
+  header .sep{display:none}
+  #main{grid-template-columns:190px minmax(0,1fr) 270px}
+}
 </style>
 </head>
 <body>
@@ -141,7 +163,7 @@ footer .grow{flex:1}
     <button id="tuneBtn">Import tune</button>
     <button id="apkBtn">Load MDash APK</button>
     <div class="sep"></div>
-    <label>Name <input type="text" id="themeName"></label>
+    <label><span class="hideNarrow">Name</span> <input type="text" id="themeName" title="Layout name"></label>
     <div class="sep"></div>
     <div class="seg" id="orientSeg">
       <button data-o="LandscapeScreens" class="on">Landscape</button>
@@ -149,7 +171,7 @@ footer .grow{flex:1}
     </div>
     <select id="devSel" title="Screen size used for the preview"></select>
     <div class="grow"></div>
-    <label title="Preview value: how far each gauge is swept">Preview <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
+    <label title="Preview value: how far each gauge is swept"><span class="hideNarrow">Preview</span> <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
     <button id="simBtn" title="Run a simulated engine so the dash comes alive (gauges, labels, warning lights)">▶ Run</button>
     <button id="snapBtn" class="icon on" title="Snap to guides">⌗</button>
     <button id="undoBtn" class="icon" title="Undo (Ctrl+Z)">↶</button>
@@ -204,6 +226,7 @@ footer .grow{flex:1}
           <button id="simFast" title="Speed up warm-up and cool-down 20×">Fast warm-up</button>
         </div>
         <div id="simRead"></div>
+        <div id="simTune"></div>
       </div>
     </section>
     <aside id="right"><div id="props"></div></aside>
@@ -292,11 +315,36 @@ function parseTune(text, fileName){
       else if(un && c.rawUnit==='{y}') map[c.i]=[null, un];
       break; }
   }
-  return {file:fileName, ecu:get('EcuHWType'), fw:get('ECUFWVersion'), edited:get('Edittime'), map};
+  return {file:fileName, ecu:get('EcuHWType'), fw:get('ECUFWVersion'), edited:get('Edittime'), map, sim:parseTuneSim(kv)};
+}
+// Engine and gearbox settings the simulator copies from the tune. Anything missing falls back to defaults.
+// Compare values in MTune logic are raw ECU numbers (e.g. 880 = 88.0 °C); they're scaled when used.
+function parseTuneSim(kv){
+  const n=k=>{ const v=parseFloat(kv.get(k)); return isFinite(v)?v:null; };
+  const s={};
+  if(n('Engine Cylcount')>0) s.cyl=n('Engine Cylcount');
+  if(n('Revlimit RPM')>500) s.revLimit=n('Revlimit RPM');
+  const g=[]; for(let i=1;i<=8;i++){ const r=n('VSS gearratio '+i); if(r>0) g.push(r); else break; }
+  if(g.length>=2) s.kmh1000=g;                       // km/h at 1000 rpm in each gear (MaxxECU VSS gear detection)
+  const sl=[]; for(let i=1;i<=8;i++){ const r=n('Shiftlight Gear '+i); sl.push(r>0&&r<15000?r:null); }
+  if(sl.some(x=>x)) s.shift=sl; else if(n('Shiftlight RPM')>0) s.shift=Array(8).fill(n('Shiftlight RPM'));
+  if(n('Fan Ctrl Temp')>0) s.fan=[n('Fan Ctrl Temp'), n('Fan Ctrl Temp2')||n('Fan Ctrl Temp')+5, n('Fan Ctrl Hysteresis')||3];
+  s.warn={}; for(const [k,key] of [['rpm','Warning RPM'],['clt','Warning CLT'],['lambda','Warning Lambda'],['egt','Warning EGT'],['map','Warning MAP'],['vbat','Warning VBat']]) if(n(key)>0) s.warn[k]=n(key);
+  // GPO outputs: up to five conditions (A–E) on any channel, combined by Final Op
+  s.gpo={};
+  for(let i=1;i<=40;i++){
+    if(kv.get(`GPO ${i} Enable`)==='0') continue;
+    const conds=[]; for(const L of 'ABCDE'){ const id=n(`GPO ${i} In ${L} ID`); conds.push(id>0?{id, op:n(`GPO ${i} In ${L} Op`)||0, cmp:n(`GPO ${i} In ${L} Compare`)||0, hys:n(`GPO ${i} In ${L} Hysteresis`)||0}:null); }
+    if(conds[0]) s.gpo[i]={conds, final:n(`GPO ${i} Final Op`)||0, invert:kv.get(`GPO ${i} Output Invert`)==='1'};
+  }
+  // Warning system: each channel warns when it goes past level 1, then level 2 (low or high side)
+  const used=n('WarnSys UsedCHs')||0; s.warnSys=[];
+  if(kv.get('WarnSys Enable')==='1') for(let i=1;i<=used;i++){ const id=n(`WarnSys CH${i} Index`); if(id>0) s.warnSys.push({id, l1:n(`WarnSys CH${i} Level1`), l2:n(`WarnSys CH${i} Level2`), high:kv.get(`WarnSys CH${i} LowHigh`)==='1'}); }
+  return s;
 }
 function applyTune(t){
   for(const c of CH.values()){ delete c.tName; delete c.tUnit; }
-  TUNE=t; if(typeof simKeyCache!=='undefined') simKeyCache.clear();
+  TUNE=t; if(typeof simKeyCache!=='undefined'){ simKeyCache.clear(); simParams(); simUI(); }
   if(t) for(const k in t.map){ const c=CH.get(+k); if(!c) continue; const [n,u]=t.map[k];
     if(n){ const base=c.raw.replace(/\s*\{x\}.*$/,'').trim(); c.tName=n; c.tBase=base; }
     if(u!=null && c.rawUnit==='{y}') c.tUnit=u; }
@@ -530,11 +578,25 @@ const SIM = { open:false, on:false, key:false, mode:'off', crankT:0, auto:false,
   thrUser:0, thrHold:false, fast:false, faults:{overheat:false, lowoil:false, lean:false},
   s:{rpm:0,tps:0,map:101,clt:20,oilT:20,iat:24,oilP:0,fuelP:0,batt:12.5,lambda:0,lamT:1,speed:0,gear:0,ign:0,duty:0,egt:20,fuel:62,rpmRate:0,tpsRate:0,transT:20},
   last:0, raf:0, frameT:0 };
-const IDLE=800, LIMIT=7000, KMH_RPM=[0,118,74,52,40,31,25];   // rpm per km/h in each gear
+// Engine and gearbox: from the loaded tune where it has the setting, otherwise a generic V8 with a 6-speed.
+const SIM_DEFAULT={idle:800, revLimit:7000, kmh1000:[8.5,13.5,19.2,25,32.3,40], shift:[6000,6000,6000,6000,6000,6000], fan:[96,102,3], warn:{}, gpo:{}, warnSys:[]};
+let SIMP=SIM_DEFAULT;
+function simParams(){
+  const t=(TUNE&&TUNE.sim)||{}; const P=Object.assign({}, SIM_DEFAULT, t);
+  P.fromTune=!!(TUNE&&TUNE.sim);
+  P.gears=P.kmh1000.length;
+  // change up at the shift light, but never into the limiter
+  P.up=P.kmh1000.map((_,i)=>Math.min(((t.shift&&t.shift[i])||P.revLimit-500), P.revLimit-150));
+  SIMP=P; return P;
+}
+function simTuneSummary(){ const P=SIMP; if(TUNE && !TUNE.sim) return 'Generic V8: import your tune again to use its engine and gearbox settings'; if(!P.fromTune) return 'Generic V8 (import your tune to use its settings)';
+  const parts=[`rev limit ${P.revLimit}`, `${P.gears} gears`]; if(P.cyl) parts.unshift(`${P.cyl} cyl`);
+  const ng=Object.keys(P.gpo).length; if(ng) parts.push(`${ng} GPO rules`); if(P.warnSys.length) parts.push(`${P.warnSys.length} warning channels`);
+  return 'From tune: '+parts.join(' · '); }
 // Which simulated signal a channel shows: exact MDash channels first, then by (tune) name.
 const SIM_EXACT={61:'rpm',19:'tps',20:'map',17:'iat',18:'clt',21:'batt',5:'lambda',110:'lambda',111:'lambda',404:'afr',81:'lamT',804:'oilP',805:'oilT',
   499:'fuelP',247:'fuelT',89:'speed',248:'speed',249:'speed',250:'speed',251:'speed',254:'speed',255:'speed',1249:'speed',803:'speed',90:'gear',985:'gear',268:'gear',
-  60:'ign',64:'duty',1180:'fuel',108:'zero',76:'rpmRate',103:'tpsRate',1217:'pump',1003:'cltP',10000:'speed',10004:'phoneBatt',10005:'conn',10009:'sats',10010:'gpsOk',10006:'test'};
+  60:'ign',64:'duty',1180:'fuel',108:'zero',536:'warnSys',76:'rpmRate',103:'tpsRate',1217:'pump',1003:'cltP',10000:'speed',10004:'phoneBatt',10005:'conn',10009:'sats',10010:'gpsOk',10006:'test'};
 const SIM_WORDS=[[/(input voltage|freq|pwm|duty|target|error|corr|rate|trim|setpoint|checksum|count|\bactive\b)/i,null],[/fan/i,'fan'],[/oil.*press/i,'oilP'],[/oil.*temp/i,'oilT'],[/fuel.*press/i,'fuelP'],[/fuel.*temp/i,'fuelT'],[/fuel.*level/i,'fuel'],[/(trans|gearbox|diff).*temp/i,'transT'],
   [/(coolant|water|\bclt\b|\bect\b)/i,'clt'],[/(iat|intake|air temp|charge)/i,'iat'],[/egt|exhaust/i,'egt'],[/(^|\W)(tps|throttle|app\d?|pedal)/i,'tps'],
   [/lambda/i,'lambda'],[/afr/i,'afr'],[/(boost|manifold|\bmap\b)/i,'map'],[/(speed|vss)/i,'speed'],[/(batt|volt)/i,'batt']];
@@ -542,41 +604,68 @@ const simKeyCache=new Map();
 function simKey(idx){ if(idx==null||idx==='') return null; idx=+idx; if(!(idx>=0)) return null; if(simKeyCache.has(idx)) return simKeyCache.get(idx);
   let k=SIM_EXACT[idx]||null;
   if(!k){ const c=CH.get(idx); if(c){ const nm=(c.tName||'')+' '+c.name; if(/^EGT \d/.test(c.raw||'')) k='egt';
-      else if(/^(Keypad|DIN|GPO|PDM|Switch|CAN Switch)/i.test(c.raw||'')) k=/fan/i.test(c.tName||'')?'fan':null;   // buttons and outputs: only fans follow the engine
+      else if(/^GPO out (\d+) /.test(c.raw||'') && SIMP.gpo[/^GPO out (\d+) /.exec(c.raw)[1]]) k='gpo:'+/^GPO out (\d+) /.exec(c.raw)[1];   // the tune's own output logic
+      else if(/^(Keypad|DIN|GPO|PDM|Switch|CAN Switch)/i.test(c.raw||'')) k=/fan/i.test(c.tName||'')?(/high|2/i.test(c.tName)?'fan2':'fan'):null;   // buttons and outputs: only fans follow the engine
       else for(const [re,key] of SIM_WORDS) if(re.test(nm)){ k=key; break; } } }
   simKeyCache.set(idx,k); return k; }
 function simSignal(k){ const s=SIM.s, run=SIM.mode==='running';
   switch(k){
     case 'afr': return s.lambda*14.7; case 'zero': return 0; case 'pump': return SIM.key?1:0; case 'cltP': return run?Math.min(110,(s.clt-20)*1.4):0;
-    case 'fuelT': return 25+(s.clt-20)*0.15; case 'fan': return (s.clt>96||SIM.faults.overheat&&s.clt>100)?100:0;
+    case 'fuelT': return 25+(s.clt-20)*0.15;
+    case 'fan': return hyst('fan', s.clt, SIMP.fan[0], SIMP.fan[2])?100:0;
+    case 'fan2': return hyst('fan2', s.clt, SIMP.fan[1], SIMP.fan[2])?100:0;
+    case 'warnSys': return warnLevel();
     case 'phoneBatt': return 82; case 'conn': return SIM.key?2:0; case 'sats': return 9; case 'gpsOk': return 3;
     case 'test': return 50+50*Math.sin(performance.now()/900);
-    default: return s[k]; } }
+    default: if(k.startsWith('gpo:')) return gpoOn(+k.slice(4))?100:0; return s[k]; } }
+// on above `on`, off again below `on - hys` (MaxxECU's hysteresis)
+const hystState={};
+function hyst(id, v, on, hys){ const was=!!hystState[id]; const now=was? v>on-(hys||0) : v>on; hystState[id]=now; return now; }
+function rawCmp(id, raw){ const c=CH.get(+id); return raw*((c&&c.scale)||1); }   // MTune stores thresholds as raw ECU numbers
+// A GPO output from the tune: conditions A–E on any channel. How MTune's "Final Op" numbers combine them isn't
+// documented; 1 is read as "any condition", everything else as "all conditions". Treat as an approximation.
+let gpoDepth=0;
+function gpoOn(n){
+  const g=SIMP.gpo[n]; if(!g || gpoDepth>4) return false;   // outputs can reference each other: don't loop forever
+  gpoDepth++; try{ return gpoEval(n,g); } finally{ gpoDepth--; } }
+function gpoEval(n,g){
+  const res=g.conds.map((c,j)=>{ if(!c) return null; const v=chValue(c.id), x=rawCmp(c.id,c.cmp);
+    switch(c.op){ case 0: return Math.abs(v-x)<1e-6||Math.round(v)===Math.round(x); case 1: return Math.abs(v-x)>1e-6; case 2: return v>x; case 3: return v<x;
+      case 4: return v<=x; case 5: return v>=x; case 6: return hyst(`gpo${n}${j}`, v, x, rawCmp(c.id,c.hys)); } return false; }).filter(r=>r!==null);
+  const on = g.final===1 ? res.some(Boolean) : res.every(Boolean);
+  return g.invert ? !on : on;
+}
+// MaxxECU warning system: 0 none, 1 level 1, 2 level 2 — plus the simple warning limits
+function warnLevel(){ let lvl=0; const s=SIM.s, W=SIMP.warn; if(SIM.mode!=='running') return 0;   // only while the engine runs
+  for(const w of SIMP.warnSys){ const v=chValue(w.id), l1=rawCmp(w.id,w.l1), l2=rawCmp(w.id,w.l2);
+    const L = w.high ? (v>l2?2:v>l1?1:0) : (v<l2?2:v<l1?1:0); lvl=Math.max(lvl,L); }
+  if(SIM.mode==='running' && ((W.clt&&s.clt>W.clt)||(W.rpm&&s.rpm>W.rpm)||(W.egt&&s.egt>W.egt)||(W.lambda&&s.tps>70&&s.lambda>W.lambda))) lvl=Math.max(lvl,1);
+  return lvl; }
 // The live value of a channel, or undefined when the simulator isn't running or doesn't model it.
 function simValue(idx){ if(!SIM.on) return undefined; const k=simKey(idx); return k?simSignal(k):undefined; }
 function chValue(idx){ const v=simValue(idx); if(v!==undefined) return v; const ch=CH.get(+idx); if(!ch) return 0; let mn=ch.min,mx=ch.max; if(!(mx>mn)||mx-mn>60000){mn=0;mx=100;} return mn+(mx-mn)*preview; }
 
 function simStep(dt){
-  const S=SIM, s=S.s, F=S.faults, ts=S.fast?20:1;
+  const S=SIM, s=S.s, F=S.faults, ts=S.fast?20:1, P=SIMP, IDLE=P.idle, LIMIT=P.revLimit;
   const toward=(cur,tgt,rate)=>cur+(tgt-cur)*Math.min(1,dt*rate);
   // ---- driver ----
   let thr=S.thrHold?100:S.thrUser, brake=0;
   if(S.auto && S.mode==='running'){
     S.phaseT+=dt;
-    const P=[ // [throttle, condition to move on]
+    const PH=[ // [throttle, condition to move on]
       ()=>[0, S.phaseT>3],                         // idle in neutral
-      ()=>[100, s.gear>=4 && s.rpm>5800],          // launch and pull through the gears
+      ()=>[100, s.gear>=Math.min(4,P.gears) && s.rpm>=P.up[s.gear-1]-60],   // launch and pull through the gears
       ()=>[38, S.phaseT>8],                        // cruise
       ()=>[0, s.speed<55],                         // lift off, engine braking
       ()=>[0, s.speed<0.5, 1],                     // brake to a stop
     ];
-    const [t,next,br]=P[S.phase]();
+    const [t,next,br]=PH[S.phase]();
     thr=t; brake=br?1:0;
     if(S.phase===1 && s.gear===0) s.gear=1;
-    if(next){ S.phase=(S.phase+1)%P.length; S.phaseT=0; if(S.phase===0){ s.gear=0; s.speed=0; } }
+    if(next){ S.phase=(S.phase+1)%PH.length; S.phaseT=0; if(S.phase===0){ s.gear=0; s.speed=0; } }
     // gear changes
     if(s.gear>0){
-      if(s.rpm>6000 && s.gear<6 && thr>50){ s.gear++; S.liftT=0.25; }
+      if(s.rpm>=P.up[s.gear-1]-20 && s.gear<P.gears && thr>50){ s.gear++; S.liftT=0.25; }
       else if(s.gear>1 && s.rpm<1400){ s.gear--; }
       if(S.liftT>0){ S.liftT-=dt; thr=0; }
       if(s.speed<3 && thr===0) s.gear=0;
@@ -591,8 +680,9 @@ function simStep(dt){
     const idle=IDLE+(s.clt<60?(60-s.clt)*8:0);
     if(s.gear===0){ const tgt=idle+s.tps/100*(LIMIT+200-idle); s.rpm=toward(s.rpm,tgt,tgt>s.rpm?4.5:2.2); }
     else {
-      const k=KMH_RPM[s.gear], torque=s.rpm<1800?0.6:s.rpm<5200?1:0.85;
-      const acc=(s.tps/100)*13*torque/Math.sqrt(s.gear) - 0.25 - s.speed*s.speed*0.00009 - brake*11 - (s.tps<3?0.8:0);
+      const k=1000/P.kmh1000[s.gear-1], torque=s.rpm<1800?0.6:s.rpm<5200?1:0.85;
+      const pull=13*Math.pow(P.kmh1000[0]/P.kmh1000[s.gear-1], 0.7);   // shorter gears pull harder
+      const acc=(s.tps/100)*pull*torque - 0.25 - s.speed*s.speed*0.00009 - brake*11 - (s.tps<3?0.8:0);
       s.speed=Math.max(0,s.speed+acc*dt);
       s.rpm=Math.max(idle, s.speed*k);
     }
@@ -643,7 +733,7 @@ function simReadout(){ const r=$('#simRead'); if(!r) return; const s=SIM.s;
   const g=s.gear===0?'N':s.gear; const st={off:SIM.key?'Key on':'Off',cranking:'Cranking…',running:'Running'}[SIM.mode];
   r.textContent=`${st} · ${Math.round(s.rpm)} rpm · ${Math.round(s.speed)} km/h · gear ${g} · CLT ${s.clt.toFixed(0)}°C · oil ${(s.oilP/100).toFixed(1)} bar`; }
 function simSetOn(on){
-  SIM.on=on; simKeyCache.clear();
+  SIM.on=on; simParams(); simKeyCache.clear();
   if(on && !SIM.raf){ SIM.last=0; SIM.raf=setInterval(simLoop, 50); }   // ~20 fps
   if(!on && doc) renderCanvas();
   simUI();
@@ -657,6 +747,7 @@ function simUI(){
   for(const f in SIM.faults) $('#simF_'+f).classList.toggle('on',SIM.faults[f]);
   $('#simFast').classList.toggle('on',SIM.fast);
   $('#simThr').disabled=SIM.auto;
+  $('#simTune').textContent=simTuneSummary();
   simReadout();
 }
 function simToggleOpen(){ SIM.open=!SIM.open; simSetOn(SIM.open); if(doc){ sizeCanvas(); drawOverlay(); } }
@@ -1445,7 +1536,7 @@ function showHelp(){
   <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1dp (Shift = 10dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across screens) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
   <p><b>MDash data:</b> the channel list and built-in templates come from your own copy of the MDash Android app. Click <b>Load MDash APK</b> (or drop the .apk on the page) once, and again whenever MDash updates.</p>
   <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top, and labels preview with your names and units. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
-  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. Common channels (RPM, temperatures, pressures, lambda, speed, gear…) and tune names such as "Fuel press" are simulated; anything else keeps the Preview slider's value.</p>
+  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. Common channels (RPM, temperatures, pressures, lambda, speed, gear…) and tune names such as "Fuel press" are simulated; anything else keeps the Preview slider's value. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules (output logic is an approximation of MTune's).</p>
   <p><b>Sizes:</b> each value keeps its unit. dp scales with screen density; %W/%H scale with the screen (or with the widget, for parts inside it). Pick the device that matches your phone so the preview is to scale.</p>
   <p><b>Preview:</b> the canvas draws gauges from the same settings MDash uses, but it's an approximation: check the result on the phone. "MDash image" boxes are pictures built into the app that the editor can't show.</p>
   <p class="hint">Your work autosaves in this browser. Use Save .mecu to keep a real copy.</p>`, [['Got it',null,true]]);
