@@ -29,6 +29,7 @@ It runs in your web browser. There's nothing to install and no account to make, 
 ## What you can do
 
 - **Every MDash 2 widget:** text, analog, half and small gauges, twin gauge, bar, deviation bar, liquid gauge, shift light, warning light, indicator, value → text, value table, switch, clock, scatter plot, GPS track and image. Each is drawn to look like it does in MDash, at your phone's size.
+- **Themes and gauge styles:** edit MDash's theme colours, gauge style (Modern, Classic, Sport, LED ring, Neon, Gen2) and needle shape on the page settings, or give one widget its own style under **Look**. The preview redraws in that style. Choose which theme is active on the phone, under App settings → Themes.
 - **Easy layout:** snap guides, resize handles, multi-select, align and distribute, copy and paste, undo, and arrow keys to nudge.
 - **All the settings:** scales and ticks, colour zones, warning-light conditions, value-to-text mappings, value-table rows, shift-light zones, colours, images and shadows.
 - **Pages:** landscape and portrait pages, several of each, a startup page, backgrounds, and "copy this page to portrait".
@@ -79,6 +80,8 @@ Everything happens in your browser. Your layouts, the MDash APK and your tune ar
 ## For developers
 
 The whole editor is one file, `index.html`: plain JavaScript and SVG, with no build step and no dependencies. The `.mdash` format is described in [docs/mdash-format.md](docs/mdash-format.md).
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). To release, bump `APP_VERSION` in `index.html`, add the version to the changelog, merge to `main`, then tag it (`vX.Y.Z`) and publish a GitHub release.
 
 Pull requests are welcome. Please don't commit any files from the MDash app or MTune: no APKs, no extracted channel lists, no tunes and no images from the app.
 

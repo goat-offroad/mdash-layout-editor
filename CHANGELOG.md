@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to the MDash Layout Editor. Versions follow [Semantic Versioning](https://semver.org): a new feature bumps the middle number, a fix bumps the last one. Each version is tagged in git and published as a [GitHub release](https://github.com/goat-offroad/mdash-layout-editor/releases). The editor shows its version under **?**.
+
+## [1.3.0] - 2026-12-07
+
+### Added
+- The preview draws MDash 2's six gauge styles: Modern, Classic, Sport, LED ring, Neon and Gen2. They're taken from the theme's **Gauge style**, or from a widget's own **Look**.
+- Needle shapes Default, Minimal and Big, from the theme's **Needle shape**.
+- The version number, under **?** and in bug reports.
+- This changelog.
+
+## [1.2.0] - 2026-12-07
+
+### Added
+- Theme panel on the page settings: add, edit and delete the themes saved in the `.mdash` (colours, gauge style, needle shape). The preview uses the theme's colours.
+- **Look** on gauges and lights: give one widget its own gauge style instead of the theme's.
+
+## [1.1.0] - 2026-12-07
+
+### Added
+- **Drive cycle** runs up through every gear in the tune, then brakes back down through each gear to neutral.
+
+### Fixed
+- Run mode takes the gear ratios from the TCU settings when the gear comes over CAN, so automatic gearboxes show the right number of gears ([#1](https://github.com/goat-offroad/mdash-layout-editor/issues/1)).
+
+## [1.0.0] - 2026-12-07
+
+First public release to the MaxxECU community.
+
+- Build MDash 2 `.mdash` layouts with every widget type, in landscape and portrait.
+- Channel names and units from MTune's channel list; names from your tune.
+- Run mode with a simulated engine, driven by your tune's settings.
+- Tune viewer: your sensors, outputs and warnings, and all settings.
+- Guided setup tour, and a bug report form.
+
+[1.3.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/goat-offroad/mdash-layout-editor/releases/tag/v1.0.0
