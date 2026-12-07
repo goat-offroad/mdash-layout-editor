@@ -14,12 +14,14 @@ It runs in your web browser. There's nothing to install and no account to make, 
 
 ## Quick start
 
+**You need [MTune](https://www.maxxecu.com) installed** on the computer. MTune is MaxxECU's free Windows tuning software, and the editor reads the ECU's channel list from it.
+
 1. **[Open the editor](https://goat-offroad.github.io/mdash-layout-editor/)** in Chrome or Edge on a computer. A short guided tour walks you through the steps below. You can take it again any time from **?** → **Take the setup tour**.
 2. **Load channels:** click **Load channels** and pick `ecuRealtimeDataDefinitions.xml` in your MTune folder (see [Getting the channel list](#getting-the-channel-list)). You only do this once. It gives the editor the ECU's channel names and units.
 3. **Import your tune** (optional): click **Import tune** and pick your MTune file (`.MaxxECU-save`). Channels then show the names you gave them, e.g. "OilFan" instead of "GPO out 25".
-4. **Pick your phone's screen** from the list in the toolbar, so the page is the same size as on your phone.
+4. **Pick your phone's screen** from the list above the page, so the page is the same size as on your phone. For an Android head unit or tablet, choose **Custom…** and enter its resolution and density.
 5. **Build your dash:** start from **New… → Street starter** or a blank layout. Click a widget type on the left to add it, drag it into place, and set its channel and options on the right. Press **▶ Run** to watch it work.
-6. **Name and save:** type a file name next to **Save .mdash**, click it, and copy the file to your phone.
+6. **Name and save:** type a file name next to **Save .mdash**, click it, and copy the file to your phone or head unit (USB, Google Drive, or email it to yourself).
 7. **On the phone, in MDash 2:** open the menu → **App settings** → **Backup** → **Export / Import**.
    - First tap **Export** to back up your current layouts: **importing replaces all of them.**
    - Then tap **Import** and pick your `.mdash` file.
@@ -57,7 +59,7 @@ The browser remembers it, so you only do this once. After you update MTune, load
 | Problem | What to do |
 |---|---|
 | MDash says **"Import failed: invalid or corrupted file"** | Please [report it](#reporting-a-problem) and attach the `.mdash`. Your phone's layouts are unchanged. |
-| The layout is the wrong size or in the wrong place on the phone | Pick your phone's screen in the toolbar. If it isn't listed, choose **Custom…** and enter its resolution and density. |
+| The layout is the wrong size or in the wrong place on the phone | Pick your phone's screen in the bar above the page. If it isn't listed, choose **Custom…** and enter its resolution and density. |
 | Channels show as numbers like `#61` | Load the channel list: see [Getting the channel list](#getting-the-channel-list). |
 | A gauge or light doesn't behave as expected | Select it and click **Tune settings for this channel** to compare it with your tune. |
 | My work disappeared | Autosave belongs to one browser on one computer, and clearing browsing data deletes it. Keep your `.mdash` files. |
