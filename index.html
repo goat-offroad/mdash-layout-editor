@@ -899,15 +899,15 @@ function simStart(){
 /* ====================================================================
    Rendering: each widget drawn the way MDash 2 draws it (an approximation), in dp
    ==================================================================== */
-const TH={page:'#141414', card:'#1f1f1f', edge:'#343434', accent:'#e8591a', green:'#3db85a', txt:'#ececec', dim:'#a0a0a0', dim2:'#6c6c6c', face:'#242424', ring:'#3c3c3c', track:'#2b2b2b'};
+const TH={page:'#141414', card:'#1f1f1f', edge:'#343434', accent:'#e8591a', green:'#3db85a', txt:'#ececec', dim:'#a0a0a0', dim2:'#6c6c6c', face:'#242424', ring:'#3c3c3c', track:'#2b2b2b', gval:'#f0f0f0', bstrong:'#5a5a5a'};
 TH.needle=TH.accent; TH.glab=TH.dim;
 const TH_BASE={...TH};
 /* MDash 2 themes (themes.json): which theme is active is a setting on the phone, not in the file,
    so the editor previews whichever theme the user picks (doc.themePreview; default: the first). */
 const THEME_KEYS=[['Accent','Accent','accent'],['GaugeNeedle','Gauge needle','needle'],['BgRoot','Page background','page'],['BgPanel','Widget background / gauge face',['card','face']],
   ['BgSurface','Bar track / surfaces','track'],['Border','Border','edge'],['GaugeBorder','Gauge rim','ring'],['TextPrimary','Text','txt'],['TextSecondary','Secondary text','dim'],
-  ['TextMuted','Muted text','dim2'],['GaugeValueText','Gauge value text',null],['GaugeLabelText','Gauge labels','glab'],['AccentHover','Accent (pressed)',null],['TextOnAccent','Text on accent',null],
-  ['BgToolbar','Toolbar',null],['BorderStrong','Strong border',null]];
+  ['TextMuted','Muted text','dim2'],['GaugeValueText','Gauge value text','gval'],['GaugeLabelText','Gauge labels','glab'],['AccentHover','Accent (pressed)',null],['TextOnAccent','Text on accent',null],
+  ['BgToolbar','Toolbar',null],['BorderStrong','Strong border','bstrong']];
 const THEME_DEFAULT={BgRoot:'#141414',BgPanel:'#1F1F1F',BgSurface:'#2B2B2B',BgToolbar:'#191919',Border:'#383838',BorderStrong:'#5A5A5A',Accent:'#E05A20',AccentHover:'#F06A30',
   TextPrimary:'#EDEDED',TextSecondary:'#B0B0B0',TextMuted:'#8F8F8F',TextOnAccent:'#FFFFFF',GaugeBorder:'#3A3A3A',GaugeNeedle:'#E05A20',GaugeValueText:'#F0F0F0',GaugeLabelText:'#A8A8A8',GaugeStyle:0,NeedleShape:0};
 const GAUGE_STYLES=[[0,'Modern'],[1,'Classic'],[2,'Sport'],[3,'LED ring'],[4,'Neon'],[5,'Gen2']], NEEDLE_SHAPES=[[0,'Match gauge style'],[1,'Default'],[2,'Minimal'],[3,'Big']];
@@ -1192,6 +1192,620 @@ function drawImageW(g, el, w, h){
   g.append(S('path',{d:`M${x+s*0.08},${y+s*0.7} L${x+s*0.4},${y+s*0.4} L${x+s*0.62},${y+s*0.6} L${x+s*0.75},${y+s*0.5} L${x+s*0.92},${y+s*0.7}`,fill:'none',stroke:'#777','stroke-width':Math.max(1,s*0.05)}));
   g.append(S('circle',{cx:x+s*0.72,cy:y+s*0.25,r:s*0.08,fill:'none',stroke:'#777','stroke-width':Math.max(1,s*0.05)}));
 }
+/* ====================================================================
+   MDash 2 gauge styles 1–5 (Classic, Sport, LED ring, Neon, Gen2): the app's DialStyle helpers and each
+   renderer's DrawStyled path, decoded from MDashV2.dll. Style 0 (Modern) keeps the drawing above.
+   Sizes are the app's (fractions of R). SVG has no conic gradient, so sweeps are drawn as arc slices.
+   ==================================================================== */
+function themeColors(){ const t=previewTheme(); return t&&t.Colors||{}; }
+// WidgetRenderer.StyleFor: the widget's own Settings.Style, else the theme's GaugeStyle (Clock's Style is its digital flag)
+function styleOf(el){ const s=STYLED.test(wtOf(el).cls)&&el.Settings?el.Settings.Style:null; const v=s!=null&&s!==''?+s:+themeColors().GaugeStyle||0; return v>=0&&v<=5?v|0:0; }
+function needleShapeOf(){ const n=+themeColors().NeedleShape||0; return n>=1&&n<=3?n|0:0; }
+let CCACHE=new Map();
+function rgbOf(c){ let o=CCACHE.get(c); if(o) return o; const s=String(c||''); let m;
+  if((m=/^#([0-9a-f]{6})$/i.exec(s))){ const n=parseInt(m[1],16); o=[n>>16&255,n>>8&255,n&255,255]; }
+  else if((m=/^rgba?\(([^)]*)\)/i.exec(s))){ const p=m[1].split(',').map(Number); o=[p[0],p[1],p[2],p.length>3?p[3]*255:255]; }
+  else o=[0,0,0,255];
+  if(CCACHE.size>3000) CCACHE=new Map(); CCACHE.set(c,o); return o; }
+const rgbCss=p=>`rgba(${p[0]|0},${p[1]|0},${p[2]|0},${+(Math.max(0,Math.min(255,p[3]))/255).toFixed(3)})`;
+const cMix=(a,b,t)=>{ const p=rgbOf(a), q=rgbOf(b); return rgbCss(p.map((v,i)=>v+(q[i]-v)*t)); };   // DialStyle.Mix (alpha too)
+const cA=(c,n)=>{ const p=rgbOf(c); return rgbCss([p[0],p[1],p[2],n]); };                          // WithAlpha
+const WH='#ffffff', BK='#000000', SK18=-10.2, SK12=-6.84;                                          // skewX -0.18 / -0.12
+const unlitC=()=>cMix(TH.page, TH.txt, 0.14);
+// shared <defs>, cached by content so re-renders (30/s in the simulator) don't pile up new ones
+let DEFC=new Map(), DEFE=null, DEFN=0;
+function defUrl(key, make){ const d=$('#cvdefs'); if(!d) return 'none'; if(d!==DEFE){ DEFE=d; DEFC=new Map(); }
+  let id=DEFC.get(key); if(!id){ const e=make(); id='sd'+(DEFN++); e.setAttribute('id',id); d.append(e); DEFC.set(key,id); } return `url(#${id})`; }
+const q1=v=>Math.round(v*10)/10;
+function blur(s){ s=s<4?Math.max(0.25,Math.round(s*4)/4):Math.round(s); return defUrl('b'+s, ()=>{ const f=S('filter',{filterUnits:'userSpaceOnUse', x:-2000, y:-2000, width:6000, height:6000}); f.append(S('feGaussianBlur',{stdDeviation:s})); return f; }); }
+function grad(tag, a, stops){ return defUrl(tag+JSON.stringify(a)+JSON.stringify(stops), ()=>{ const e=S(tag, Object.assign({gradientUnits:'userSpaceOnUse'}, a)); for(const [o,c] of stops) e.append(S('stop',{offset:o, 'stop-color':c})); return e; }); }
+const linG=(x1,y1,x2,y2,stops,spread)=>grad('linearGradient',{x1:q1(x1),y1:q1(y1),x2:q1(x2),y2:q1(y2),spreadMethod:spread},stops);
+const radG=(cx,cy,r,stops)=>grad('radialGradient',{cx:q1(cx),cy:q1(cy),r:q1(Math.max(0.1,r))},stops);
+const LDIR={h:[0,0,1,0], v:[0,0,0,1], u:[0,1,0,0]};
+const linBox=(dir,stops)=>{ const [x1,y1,x2,y2]=LDIR[dir]; return grad('linearGradient',{gradientUnits:'objectBoundingBox',x1,y1,x2,y2},stops); };
+const radBox=(cx,cy,r,stops)=>grad('radialGradient',{gradientUnits:'objectBoundingBox',cx,cy,r},stops);
+const clipUrl=(d,tf)=>defUrl('c'+(tf||'')+d, ()=>{ const c=S('clipPath'); c.append(S('path',{d, transform:tf})); return c; });
+const dotPat=(x,y,p,col)=>defUrl('p'+[q1(x),q1(y),q1(p),col].join(), ()=>{ const e=S('pattern',{patternUnits:'userSpaceOnUse',x,y,width:p,height:p}); e.append(S('circle',{cx:p/2,cy:p/2,r:0.36*p,fill:col})); return e; });
+const circleD=(cx,cy,r)=>`M${cx-r},${cy}a${r},${r} 0 1,0 ${2*r},0a${r},${r} 0 1,0 ${-2*r},0Z`;
+function rrD(x,y,w,h,r){ w=Math.max(0,w); h=Math.max(0,h); r=Math.max(0,Math.min(r,w/2,h/2)); return `M${x+r},${y}H${x+w-r}A${r},${r} 0 0 1 ${x+w},${y+r}V${y+h-r}A${r},${r} 0 0 1 ${x+w-r},${y+h}H${x+r}A${r},${r} 0 0 1 ${x},${y+h-r}V${y+r}A${r},${r} 0 0 1 ${x+r},${y}Z`; }
+function sectorD(cx,cy,r0,r1,a0,a1){ if(Math.abs(a1-a0)>=359.9) a1=a0+(a1>a0?359.9:-359.9); const big=Math.abs(a1-a0)>180?1:0, sw=a1>a0?1:0;   // DialStyle.AddSector
+  const [x0,y0]=polar(cx,cy,r1,a0),[x1,y1]=polar(cx,cy,r1,a1),[x2,y2]=polar(cx,cy,r0,a1),[x3,y3]=polar(cx,cy,r0,a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${big},${sw} ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${big},${1-sw} ${x3},${y3}Z`; }
+const SP=(g,d,a)=>{ const e=S('path',Object.assign({d},a)); g.append(e); return e; };
+const SCi=(g,cx,cy,r,a)=>{ const e=S('circle',Object.assign({cx,cy,r:Math.max(0,r)},a)); g.append(e); return e; };
+const inset=(R,d)=>({x:R.x+d, y:R.y+d, w:Math.max(0,R.w-2*d), h:Math.max(0,R.h-2*d)});
+const CHROME=[[0,'rgb(112,112,124)'],[0.14,'rgb(216,216,226)'],[0.35,'rgb(72,72,84)'],[0.54,'rgb(168,168,180)'],[0.7,'rgb(236,236,244)'],[0.88,'rgb(88,88,100)'],[1,'rgb(112,112,124)']];
+function chromeAt(u){ for(let i=1;i<CHROME.length;i++) if(u<=CHROME[i][0]){ const [a,ca]=CHROME[i-1], [b,cb]=CHROME[i]; return cMix(ca,cb,(u-a)/(b-a)); } return CHROME[0][1]; }
+
+/* ---------- fonts and text (RenderFonts / DialStyle.Typeface) ---------- */
+const FT={ui:[FONT,400], semi:[FONT,500], cond:['"Roboto Condensed","Arial Narrow",sans-serif-condensed,sans-serif',700], retro:['"Helvetica Neue",Arial,sans-serif',700]};
+const tfOf=st=>st===1?FT.retro:st===5?FT.ui:FT.cond;
+const lblF=st=>({f:tfOf(st), skew:st===2?SK12:0});               // DialStyle.Font: Sport leans -0.12
+let MCTX=null;
+function measure(text, size, f){ if(!MCTX) MCTX=document.createElement('canvas').getContext('2d'); MCTX.font=`${f[1]} ${size}px ${f[0]}`; return MCTX.measureText(String(text)).width; }
+// text with y as the baseline; o: {f, anchor, maxW (shrinks to fit), skew (deg), filter}
+function TB(g, x, y, text, size, color, o={}){ if(text==null||text==='') return 0; text=String(text); const f=o.f||FT.ui; let w=measure(text,size,f);
+  if(o.maxW>0 && w>o.maxW){ size*=o.maxW/w; w=o.maxW; }
+  const a={x, y, 'font-size':size.toFixed(2), fill:color, 'text-anchor':o.anchor||'middle', 'font-family':f[0], 'font-weight':f[1], filter:o.filter};
+  if(o.skew){ a.transform=`translate(${x},${y}) skewX(${o.skew})`; a.x=0; a.y=0; }
+  g.append(S('text',a,text)); return w; }
+const rowBase=(top,hh,fs)=>top+(hh+fs*0.72)/2;                  // the app's "row-centred baseline"
+// DialStyle.ValueText / ValueFont: Sport condensed italic ×1.1, LED ring Roboto, others the style face ×1.05; LED ring and Neon glow
+function valTextS(g, st, text, x, y, size, color, o={}){
+  const f=o.f||(st===2?FT.cond:st===3?FT.ui:tfOf(st)), s=o.f?size:size*(st===2?1.1:st===3?1:1.05), oo={f, anchor:o.anchor, maxW:o.maxW, skew:(o.f?o.skew:st===2)?SK18:0};
+  if(st===3||st===4) TB(g,x,y,text,s,cA(o.accent||color,144),Object.assign({},oo,{filter:blur(0.092*s)}));
+  return TB(g,x,y,text,s,color,oo); }
+
+/* ---------- 7-segment digits (DialStyle.SegmentText) ---------- */
+const SEG=[0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F];
+function segParse(text){ text=String(text); if(/[^0-9 ,.\-:]/.test(text)) return null; const cells=[];
+  for(const ch of text){ if(ch==='.'||ch===','){ const p=cells[cells.length-1]; if(p&&!p.colon) p.dp=1; else cells.push({m:0,dp:1}); }
+    else if(ch===':') cells.push({colon:1}); else cells.push({m:ch===' '?0:ch==='-'?0x40:SEG[+ch]}); }
+  const nd=cells.filter(c=>!c.colon).length; return {cells, nd, nc:cells.length-nd}; }
+const segRun=(p,h,slots)=>{ const n=Math.max(slots,p.nd); return (n*0.54+Math.max(0,n-1)*0.2+p.nc*0.34)*h; };
+function segWidth(text,h,slots){ const p=segParse(text); return p?segRun(p,h,slots):measure(text,1.1*h,FT.ui); }
+function rangeSlots(mn,mx){ const f=v=>Number.isInteger(v)?String(v):v.toFixed(1), c=s=>(s.match(/[0-9 \-]/g)||[]).length;
+  return Math.max(2, Math.max(c(f(mx)),c(f(mn)))+(Math.abs(mx-mn)<=20?1:0)); }
+function segText(g, text, cx, base, h, slots, lit, ghost, glow, maxW){
+  const p=segParse(text);
+  if(!p){ TB(g,cx,base,text,1.1*h,lit,{maxW:maxW||1.3*(Math.max(1,slots)*0.74-0.2)*h}); return; }
+  const cells=p.cells.slice(); for(let i=Math.max(0,slots-p.nd);i>0;i--) cells.unshift({m:0});   // right-aligned: leading ghost 8s
+  if(maxW>0 && segRun(p,h,slots)>maxW) h*=maxW/segRun(p,h,slots);
+  const t=0.13*h, hf=t/2, gp=0.18*t, top=base-h, bot=base, mid=top+h/2; let x=cx-segRun(p,h,slots)/2, gd='', ld='';
+  const poly=ps=>'M'+ps.map(([px,py])=>`${(px+(bot-py)*0.1).toFixed(2)},${py.toFixed(2)}`).join('L')+'Z';   // 0.1 italic slant
+  const sq=(sx,sy)=>`M${sx.toFixed(2)},${sy.toFixed(2)}h${t}v${t}h${-t}Z`;
+  for(const c of cells){
+    if(c.colon){ for(const yy of [top+0.3*h, top+0.72*h]) ld+=sq(x+0.1*h-t/2+(bot-yy)*0.1, yy-t/2); x+=0.34*h; continue; }
+    const x0=x+hf, x1=x+0.54*h-hf;
+    const Hs=y=>poly([[x0+gp,y],[x0+gp+hf,y-hf],[x1-gp-hf,y-hf],[x1-gp,y],[x1-gp-hf,y+hf],[x0+gp+hf,y+hf]]);
+    const Vs=(vx,y0,y1)=>poly([[vx,y0+gp],[vx+hf,y0+gp+hf],[vx+hf,y1-gp-hf],[vx,y1-gp],[vx-hf,y1-gp-hf],[vx-hf,y0+gp+hf]]);
+    [Hs(top+hf), Vs(x1,top+hf,mid), Vs(x1,mid,bot-hf), Hs(bot-hf), Vs(x0,mid,bot-hf), Vs(x0,top+hf,mid), Hs(mid)].forEach((d,i)=>{ if(c.m>>i&1) ld+=d; else gd+=d; });
+    if(c.dp) ld+=sq(x+0.64*h-t/2, base-t);
+    x+=0.74*h;
+  }
+  if(gd) SP(g,gd,{fill:ghost});
+  if(ld){ if(glow>0) SP(g,ld,{fill:cA(lit,112),filter:blur(glow)}); SP(g,ld,{fill:lit}); }
+}
+
+/* ---------- value readout per style (DialStyle.Readout) ---------- */
+function readoutW(st,text,size,slots){ return st===1?segWidth(text,size,slots)+1.1*size : st===3?segWidth(text,size,slots) : measure(text,1.36*size,st===5?FT.ui:FT.cond)*1.05; }
+function readout(g, st, text, cx, cy, size, slots, maxW, accent, over){
+  if(st===1){ let h=size; const w0=segWidth(text,h,slots)+1.1*h; if(maxW>0&&w0>maxW) h*=maxW/w0;   // LCD window
+    const rw=segWidth(text,h,slots)+0.8*h, rh=1.53*h, x=cx-rw/2, y=cy-rh/2, b=0.147*h;
+    SP(g,rrD(x-b,y-b,rw+2*b,rh+2*b,0.322*h),{fill:linBox('v',[[0,'rgb(228,228,236)'],[1,'rgb(80,80,90)']])});
+    SP(g,rrD(x,y,rw,rh,0.23*h),{fill:linBox('v',[[0,cMix(TH.page,BK,0.6)],[1,cMix(TH.page,TH.track,0.5)]])});
+    segText(g,text,cx,cy+h/2,h,slots,TH.gval,cA(TH.gval,22),0.08*h,0); return; }
+  if(st===3){ segText(g,text,cx,cy+size/2,size,slots,over||TH.gval,cA(TH.gval,16),0.06*size,maxW); return; }
+  const fs=1.36*size, y=cy+0.36*fs;
+  if(st===2) TB(g,cx,y,text,fs,TH.gval,{f:FT.cond,skew:SK18,maxW});
+  else if(st===4){ TB(g,cx,y,text,fs,cA(accent||TH.accent,144),{f:FT.cond,maxW,filter:blur(0.092*fs)}); TB(g,cx,y,text,fs,TH.gval,{f:FT.cond,maxW}); }
+  else TB(g,cx,y,text,fs,TH.gval,{f:FT.ui,maxW});
+}
+
+/* ---------- dial parts ---------- */
+const normV=(o,v)=>clamp01((v-o.min)/((o.max-o.min)||1));
+const angOf=(o,n)=>o.start+(o.end-o.start)*n;
+function zoneAt(o,v){ for(const z of o.zones||[]) if(v>=+z.From && v<=+z.To){ const c=rgbaCss(z.Color); if(c) return c; } return null; }
+function forTicks(o, fn){ const n=Math.max(0,Math.round(o.minor)||0)+1, tot=Math.max(1,Math.round(o.major)||1)*n;
+  for(let i=0;i<=tot;i++){ const fr=i/tot; fn(angOf(o,fr), i%n===0, n%2===0&&n>2&&i%n===n/2, o.min+(o.max-o.min)*fr); } }
+const fmtTick=v=>{ const r=Math.round(v*10)/10; return String(Number.isInteger(r)?r:r.toFixed(1)); };
+// TickLabelRingInside (labels touch rOut from inside) or, with o2.on, TickLabelRing (centred on rIn)
+function tickLabels(g, o, cx, cy, rIn, rOut, f, size, colFn, o2={}){
+  if(!o.labels) return; const M=Math.max(1,Math.round(o.major)||1), sc=o.scale>1?o.scale:1, L=[];
+  for(let j=0;j<=M;j++){ const v=o.min+(o.max-o.min)*j/M; L.push({v, a:angOf(o,j/M), t:fmtTick(v/sc)}); }
+  const s0=size, ws=L.map(l=>measure(l.t,s0,f)), mw=Math.max(...ws), sp=Math.abs(o.end-o.start)*Math.PI/180*(o2.on?rIn:(rIn+rOut)/2)/M;
+  if(mw>0.8*sp) size*=0.8*sp/mw;
+  const reach=(l,i,s)=>Math.abs(Math.cos(l.a*Math.PI/180))*ws[i]*s/s0/2+Math.abs(Math.sin(l.a*Math.PI/180))*0.72*s/2;
+  if(!o2.on){ const mr=Math.max(...L.map((l,i)=>reach(l,i,size))); if(2*mr>rOut-rIn && mr>0) size*=(rOut-rIn)/(2*mr); }
+  L.forEach((l,i)=>{ const [x,y]=polar(cx,cy,o2.on?rIn:rOut-reach(l,i,size),l.a); TB(g,x,y+0.36*size,l.t,size,colFn(l.v),{f,skew:o2.skew}); });
+}
+function ledGeo(o,R){ const span=o.end-o.start, n=Math.max(12,Math.min(60,Math.round(Math.abs(span)/6))), step=span/n, gap=0.3*step;
+  return {n, val:i=>o.min+(o.max-o.min)*(i+0.5)/n,
+    d:(cx,cy,i)=>{ const a0=o.start+i*step+gap/2, dep=o.ledGrowth?(0.10+0.08*i/Math.max(1,n-1))*R:0.12*R; return sectorD(cx,cy,0.95*R-dep,0.95*R,a0,a0+step-gap); }}; }
+// StrokeRoundCapArc: the round caps stay inside a0..a1
+function capArc(g,cx,cy,r,a0,a1,w,col,extra){ const cap=(w/2)/r*180/Math.PI, sp=a1-a0, sg=Math.sign(sp)||1;
+  if(Math.abs(sp)<=2*cap){ const [x,y]=polar(cx,cy,r,(a0+a1)/2); return SCi(g,x,y,r*Math.abs(sp)*Math.PI/360,Object.assign({fill:col},extra)); }
+  return SP(g,arcPath(cx,cy,r,a0+sg*cap,a1-sg*cap),Object.assign({fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':'round'},extra)); }
+// a sweep-gradient stroke (alpha fa(u), u 0..1 along a0..a1) as arc slices; round: over a base round-cap arc
+function sweepArc(g,cx,cy,r,a0,a1,w,col,fa,round){
+  const cap=round?(w/2)/r*180/Math.PI:0, sg=Math.sign(a1-a0)||1, b0=a0+sg*cap, b1=a1-sg*cap, K=Math.max(3,Math.min(16,Math.ceil(Math.abs(a1-a0)/12)));
+  if(round&&(b1-b0)*sg<=0){ capArc(g,cx,cy,r,a0,a1,w,cA(col,fa(1))); return; }
+  const base=round?fa(0):0, top=d=>base>=255?0:Math.max(0,Math.min(255,255*(d-base)/(255-base)));
+  if(round) capArc(g,cx,cy,r,a0,a1,w,cA(col,base));
+  for(let k=0;k<K;k++){ const s0=b0+(b1-b0)*k/K, s1=b0+(b1-b0)*(k+1)/K, al=(round?top:x=>x)(fa(((s0+s1)/2-a0)/((a1-a0)||1)));
+    if(al>0.5) SP(g,arcPath(cx,cy,r,s0,s1),{fill:'none',stroke:cA(col,al),'stroke-width':w}); }
+  if(round){ const [x,y]=polar(cx,cy,r,b1); SCi(g,x,y,w/2,{fill:cA(col,top(fa(1)))}); } }
+
+// DialStyle.Face: the round (or D-shaped) dial background
+function dsFace(g,st,oD,fD,cx,cy,R){
+  if(st===1){ SP(g,oD,{fill:cA(BK,144),filter:blur(0.03*R),transform:`translate(0,${0.02*R})`});
+    const cg=S('g',{'clip-path':clipUrl(oD)}), N=48; for(let k=0;k<N;k++) cg.append(S('path',{d:sectorD(cx,cy,0,1.7*R,k*360/N-0.4,(k+1)*360/N+0.4), fill:chromeAt((k+0.5)/N)})); g.append(cg);   // conic chrome
+    SP(g,fD,{fill:radG(cx,cy-0.35*R,1.3*R,[[0,cMix(TH.track,WH,0.06)],[0.6,TH.card],[1,cMix(TH.card,BK,0.35)]])});
+    const sw=Math.max(1,0.01*R); SP(g,fD,{fill:'none',stroke:cA(BK,176),'stroke-width':sw}); SP(g,oD,{fill:'none',stroke:cA(BK,176),'stroke-width':sw}); }
+  else if(st===2) SP(g,oD,{fill:radG(cx,cy,1.05*R,[[0,cMix(TH.card,TH.track,0.35)],[1,TH.page]])});
+  else if(st===3) SP(g,oD,{fill:radG(cx,cy,1.05*R,[[0.3,TH.card],[1,cMix(TH.page,unlitC(),0.5)]]),stroke:TH.ring,'stroke-width':Math.max(1.5,0.012*R)});
+  else if(st===4){ SP(g,oD,{fill:TH.page}); SCi(g,cx,cy,R,{fill:radG(cx,cy,R,[[0,cA(TH.accent,42)],[1,cA(TH.accent,0)]]),'clip-path':clipUrl(oD)});
+    SP(g,oD,{fill:'none',stroke:cMix(TH.ring,TH.accent,0.25),'stroke-width':Math.max(1.5,0.01*R)}); }
+  else if(st===5) SP(g,oD,{fill:radG(cx,cy,R,[[0,cMix(TH.card,BK,0.45)],[0.75,cMix(TH.card,BK,0.3)],[1,cMix(TH.card,BK,0.1)]]),stroke:cA(TH.ring,208),'stroke-width':Math.max(1.2,0.007*R)});
+}
+// DialStyle.Scale: zones, ticks and tick labels per style
+function dsScale(g,st,cx,cy,R,o){
+  const tb=new Map(), add=(a,r1,r2,col,w)=>{ const k=col+'|'+w, [x0,y0]=polar(cx,cy,r1,a), [x1,y1]=polar(cx,cy,r2,a); tb.set(k,(tb.get(k)||'')+`M${x0.toFixed(2)},${y0.toFixed(2)}L${x1.toFixed(2)},${y1.toFixed(2)}`); };
+  const flush=()=>{ for(const [k,d] of tb){ const i=k.lastIndexOf('|'); SP(g,d,{fill:'none',stroke:k.slice(0,i),'stroke-width':k.slice(i+1)}); } };
+  const zones=(o.zones||[]).map(z=>({c:rgbaCss(z.Color), a:[angOf(o,normV(o,+z.From)), angOf(o,normV(o,+z.To))]})).filter(z=>z.c&&z.a[0]!==z.a[1]);
+  const show=maj=>maj?o.majorTicks:o.minorTicks, zc=v=>zoneAt(o,v);
+  if(st===1){ const to=R+2-0.13*R;
+    for(const z of zones) SP(g,arcPath(cx,cy,to-0.0275*R,z.a[0],z.a[1]),{fill:'none',stroke:cA(z.c,216),'stroke-width':0.055*R});
+    forTicks(o,(a,maj,mid)=>{ if(!show(maj)) return; if(maj) add(a,to-0.14*R,to,TH.txt,0.03*R); else if(mid) add(a,to-0.09*R,to,TH.txt,0.016*R); else add(a,to-0.06*R,to,TH.dim,0.009*R); }); flush();
+    tickLabels(g,o,cx,cy,to-0.45*R,to-0.16*R,FT.retro,0.15*R,()=>TH.txt); }
+  else if(st===2){
+    for(const z of zones) SP(g,sectorD(cx,cy,0.65*R,0.8*R,z.a[0],z.a[1]),{fill:cA(z.c,48)});
+    SP(g,arcPath(cx,cy,0.8*R,o.start,o.end),{fill:'none',stroke:TH.dim,'stroke-width':0.014*R});
+    for(const z of zones) SP(g,arcPath(cx,cy,0.8*R,z.a[0],z.a[1]),{fill:'none',stroke:z.c,'stroke-width':0.03*R});
+    forTicks(o,(a,maj,mid,v)=>{ if(!show(maj)) return; const c=zc(v); if(maj) add(a,0.66*R,0.8*R,c||TH.txt,0.03*R); else if(mid) add(a,0.71*R,0.8*R,c||TH.txt,0.016*R); else add(a,0.745*R,0.8*R,c||TH.dim,0.011*R); }); flush();
+    tickLabels(g,o,cx,cy,0.82*R,0.97*R,FT.cond,0.17*R,v=>zc(v)||TH.txt,{skew:SK18}); }
+  else if(st===3){ const L=ledGeo(o,R), un=unlitC(), by=new Map();
+    for(let i=0;i<L.n;i++){ const z=zc(L.val(i)), c=z?cMix(un,z,0.35):un; by.set(c,(by.get(c)||'')+L.d(cx,cy,i)); }
+    for(const [c,d] of by) SP(g,d,{fill:c});
+    tickLabels(g,o,cx,cy,0.63*R,0,FT.cond,0.12*R,()=>TH.glab,{on:1}); }
+  else if(st===4){ const dots=new Map();
+    forTicks(o,(a,maj,mid,v)=>{ if(!show(maj)) return; const [x,y]=polar(cx,cy,0.8*R,a), c=zc(v)||(maj?TH.txt:TH.dim2); dots.set(c,(dots.get(c)||'')+circleD(x,y,(maj?0.028:mid?0.016:0.011)*R)); });
+    for(const [c,d] of dots) SP(g,d,{fill:c});
+    tickLabels(g,o,cx,cy,0.843*R,0.97*R,FT.cond,0.12*R,v=>zc(v)||TH.glab);
+    if(o.arc) capArc(g,cx,cy,0.62*R,o.start,o.end,0.055*R,unlitC()); }
+  else if(st===5){
+    for(const z of zones) if(Math.abs(z.a[1]-z.a[0])>=0.5) SP(g,sectorD(cx,cy,0.48*R,R,z.a[0],z.a[1]),{fill:radG(cx,cy,R,[[0,cA(z.c,0)],[0.48,cA(z.c,0)],[0.85,cA(z.c,70)],[1,cA(z.c,24)]]),filter:blur(0.05*R)});
+    const full=Math.abs(o.end-o.start)>=250, rd=full?circleD(cx,cy,0.48*R):arcPath(cx,cy,0.48*R,o.start,o.end);
+    if(full) SCi(g,cx,cy,0.48*R,{fill:cMix(TH.card,BK,0.6)});
+    SP(g,rd,{fill:'none',stroke:cA(cMix(TH.ring,TH.accent,0.5),112),'stroke-width':0.03*R,filter:blur(0.02*R)});
+    SP(g,rd,{fill:'none',stroke:cMix(TH.ring,TH.accent,0.2),'stroke-width':Math.max(1.2,0.011*R)});
+    forTicks(o,(a,maj,mid,v)=>{ if(!show(maj)) return; const c=zc(v); if(maj) add(a,0.87*R,0.955*R,c||TH.txt,0.014*R); else if(mid) add(a,0.895*R,0.955*R,c||TH.dim,0.009*R); else add(a,0.915*R,0.955*R,c||TH.dim2,0.006*R); }); flush();
+    tickLabels(g,o,cx,cy,0.70*R,0,FT.ui,0.13*R,()=>TH.txt,{on:1}); }
+}
+// DialStyle.ValueRing: the value indicator (none for Classic)
+function dsValueRing(g,st,cx,cy,R,o,v,col){
+  const n=normV(o,v), a=angOf(o,n);
+  if(st===2 && o.arc && n>0.002){
+    sweepArc(g,cx,cy,0.725*R,o.start,a,0.15*R,col,u=>u<0.55?24*u/0.55:24+152*(u-0.55)/0.45,false);   // comet trail
+    SP(g,arcPath(cx,cy,0.8*R,o.start,a),{fill:'none',stroke:cA(col,144),'stroke-width':0.05*R,filter:blur(0.025*R)});
+    SP(g,arcPath(cx,cy,0.8*R,o.start,a),{fill:'none',stroke:col,'stroke-width':0.03*R}); }
+  else if(st===3){ const L=ledGeo(o,R), lit=Math.round(n*L.n), ac=o.arcColor||TH.accent; if(!lit) return;
+    const runs=[]; for(let i=0;i<lit;i++){ const c=zoneAt(o,L.val(i))||ac; if(!runs.length||runs[runs.length-1][0]!==c) runs.push([c,'']); runs[runs.length-1][1]+=L.d(cx,cy,i); }
+    for(const [c,d] of runs){ SP(g,d,{fill:cA(c,160),filter:blur(0.035*R)}); SP(g,d,{fill:c}); }
+    SP(g,L.d(cx,cy,lit-1),{fill:cMix(zoneAt(o,L.val(lit-1))||ac,WH,0.45)}); }
+  else if(st===4 && o.arc && n>0.002){ const r=0.62*R, w=0.055*R;
+    capArc(g,cx,cy,r,o.start,a,0.07*R,cA(col,128),{filter:blur(0.04*R)});
+    sweepArc(g,cx,cy,r,o.start,a,w,col,u=>80+175*u,true);
+    const cap=(w/2)/r*180/Math.PI, span=Math.abs(a-o.start), [x,y]=polar(cx,cy,r,span<=2*cap?(o.start+a)/2:a-Math.sign(a-o.start)*cap);
+    SCi(g,x,y,0.02*R*Math.min(1,span/(2*cap)),{fill:cMix(col,WH,0.6)}); }
+  else if(st===5 && o.arc && n>0.002){   // sector, alpha rising toward the needle and the rim, screen-blended
+    const m=defUrl(`m${q1(cx)},${q1(cy)},${q1(R)}`, ()=>{ const mk=S('mask',{maskUnits:'userSpaceOnUse',x:cx-R,y:cy-R,width:2*R,height:2*R,style:'mask-type:alpha'});
+      mk.append(S('circle',{cx,cy,r:0.955*R,fill:radG(cx,cy,0.955*R,[[0,cA(WH,80)],[0.5026,cA(WH,80)],[1,WH]])})); return mk; });
+    const gg=S('g',{mask:m,style:'mix-blend-mode:screen'}), K=Math.max(3,Math.min(16,Math.ceil(Math.abs(a-o.start)/12)));
+    for(let k=0;k<K;k++){ const u=(k+0.5)/K, s0=o.start+(a-o.start)*k/K, s1=o.start+(a-o.start)*(k+1)/K;
+      gg.append(S('path',{d:sectorD(cx,cy,0.48*R,0.955*R,s0,s1),fill:cA(col,u<0.6?20+76*u/0.6:96+112*(u-0.6)/0.4)})); }
+    g.append(gg); }
+}
+// DialStyle.Needle (style needle, or the theme's NeedleShape 1–3)
+function dsNeedle(g,st,cx,cy,R,a,col,main,scale=1,target=false){
+  const rg=S('g',{transform:`translate(${cx},${cy}) rotate(${a})`}), add=(d,at)=>rg.append(S('path',Object.assign({d},at))), sh=needleShapeOf();
+  if(sh){ const L=0.86*R;
+    if(sh===1) add(`M${L},${-0.014*L}L${L},${0.014*L}L${0.11*L},${0.046*L}L${0.11*L},${-0.046*L}Z`,{fill:col});
+    else if(sh===2) add(`M${-0.28*L},0L${L},0`,{stroke:col,'stroke-width':0.04*L});
+    else add(`M${L},0L0,${0.055*L}L${-0.22*L},0L0,${-0.055*L}Z`,{fill:col});
+    if(main) rg.append(S('circle',{cx:0,cy:0,r:(sh===1?0.13:0.07)*L,fill:col})); }
+  else if(st===1){ const L=0.86*R, wb=0.026*R, wt=0.006*R, tl=0.2*R*scale, d=`M${-tl},${-wb}L${L},${-wt}L${L},${wt}L${-tl},${wb}Z`+(scale>=1?circleD(-0.75*tl,0,0.045*R):'');
+    if(main) g.append(S('path',{d,fill:cA(BK,128),filter:blur(0.018*R),transform:`translate(${cx+0.018*R},${cy+0.03*R}) rotate(${a})`}));
+    add(d,{fill:col}); if(main) add(`M${-tl},0L${-tl},${-wb}L${L},${-wt}L${L},0Z`,{fill:cA(WH,64)}); }
+  else if(st===2){ const L=0.86*R, tl=0.14*R*scale;
+    if(main) add(`M${0.1*R},0L${L},0`,{stroke:cA(col,144),'stroke-width':0.05*R,'stroke-linecap':'round',filter:blur(0.035*R)});
+    add(`M${-tl},${-0.024*R}L${0.1*R},${-0.02*R}L${L},${-0.005*R}L${L},${0.005*R}L${0.1*R},${0.02*R}L${-tl},${0.024*R}Z`,{fill:col});
+    if(main) add(`M${0.14*R},0L${0.97*L},0`,{stroke:cA(cMix(col,WH,0.7),208),'stroke-width':Math.max(1,0.007*R),'stroke-linecap':'round'}); }
+  else if(st===4){ const d=`M${0.7*R},0L${0.92*R},0`;   // short outer ray
+    if(main) add(d,{stroke:cA(col,176),'stroke-width':0.08*R,'stroke-linecap':'round',filter:blur(0.045*R)});
+    add(d,{stroke:col,'stroke-width':(target?0.03:0.045)*R,'stroke-linecap':'round'});
+    if(main) add(`M${0.72*R},0L${0.9*R},0`,{stroke:cMix(col,WH,0.75),'stroke-width':0.014*R,'stroke-linecap':'round'}); }
+  else if(st===5){ const r0=0.49*R, r1=0.985*R, w0=(target?0.003:0.004)*R, w1=(target?0.007:0.01)*R;   // outer blade
+    if(main) add(`M${r0},0L${r1},0`,{stroke:cA(col,96),'stroke-width':0.03*R,filter:blur(0.02*R)});
+    add(`M${r0},${-w0}L${r1},${-w1}L${r1},${w1}L${r0},${w0}Z`,{fill:col}); }
+  g.append(rg);
+}
+function ledMarker(g,cx,cy,R,o,n,col){ const L=ledGeo(o,R), i=Math.max(0,Math.min(L.n-1,Math.ceil(n*L.n)-1)); SP(g,L.d(cx,cy,i),{fill:'none',stroke:col,'stroke-width':Math.max(1.5,0.016*R)}); }
+function dsHub(g,st,cx,cy,R,col){
+  if(st===1) SCi(g,cx,cy,0.085*R,{fill:radBox(0.325,0.3,0.75,[[0,'rgb(244,244,248)'],[0.45,'rgb(138,138,148)'],[1,'rgb(38,38,44)']]),stroke:cA(BK,160),'stroke-width':Math.max(1,0.008*R)});
+  else if(st===2){ SCi(g,cx,cy,0.085*R,{fill:TH.page}); SCi(g,cx,cy,0.075*R,{fill:'none',stroke:col,'stroke-width':0.02*R}); SCi(g,cx,cy,0.022*R,{fill:TH.txt}); } }
+const dsGlass=(g,fD,cx,cy,R)=>g.append(S('ellipse',{cx:cx-0.15*R,cy:cy-0.7*R,rx:1.1*R,ry:0.75*R,fill:linG(0,cy-1.05*R,0,cy+0.05*R,[[0,cA(WH,34)],[1,cA(WH,0)]]),'clip-path':clipUrl(fD)}));
+const unitLine=(el,o)=>((o.scale>1?'×'+o.scale+' ':'')+(unitOf(el,sv(el,'Unit'))||'')).trim();
+
+/* ---------- card parts (PanelFace, Lamp, Led, BarTrack/BarFill, Icon, NeonStroke) ---------- */
+// PanelFace + PanelInner: draws the styled card, returns the content rect
+function dsPanel(g,st,x,y,w,h,show=true,r=8){
+  const R0={x,y,w,h}, m=Math.min(w,h); if(!show) return R0;
+  const rr=rrD(x,y,w,h,r);
+  if(st===1){ SP(g,rrD(x,y+0.02*m,w,h,r),{fill:cA(BK,144),filter:blur(0.03*m)});
+    SP(g,rr,{fill:linG(x,y,x+0.4*m,y+h,CHROME,'reflect')});
+    const bw=Math.max(2,0.06*m), I=inset(R0,bw);
+    SP(g,rrD(I.x,I.y,I.w,I.h,Math.max(0,r-bw)),{fill:radG(I.x+I.w/2,I.y,0.9*Math.max(I.w,I.h),[[0,cMix(TH.track,WH,0.06)],[0.6,TH.card],[1,cMix(TH.card,BK,0.35)]]),stroke:cA(BK,176),'stroke-width':Math.max(1,0.01*m)});
+    return I; }
+  if(st===2) SP(g,rr,{fill:linG(x,y,x+w,y+h,[[0,cMix(TH.card,TH.track,0.35)],[1,TH.page]])});
+  else if(st===3){ SP(g,rr,{fill:linBox('v',[[0,TH.card],[1,cMix(TH.page,unlitC(),0.5)]])}); const sw=Math.max(1.5,0.02*m); SP(g,rrD(x+sw/2,y+sw/2,w-sw,h-sw,r),{fill:'none',stroke:TH.ring,'stroke-width':sw}); }
+  else if(st===4){ const nw=Math.max(1.5,0.02*m), I=inset(R0,2*nw), d=rrD(I.x,I.y,I.w,I.h,r); SP(g,rr,{fill:TH.page});
+    SP(g,d,{fill:'none',stroke:cA(TH.accent,112),'stroke-width':2*nw,filter:blur(2.5*nw)}); SP(g,d,{fill:'none',stroke:cMix(TH.accent,WH,0.25),'stroke-width':nw}); return inset(R0,3*nw); }
+  else if(st===5){ SP(g,rr,{fill:cMix(TH.page,BK,0.35)}); SP(g,rr,{fill:radG(x+w/2,y+1.15*h,Math.max(0.6*w,h),[[0,cA(TH.accent,52)],[1,cA(TH.accent,0)]])});
+    const sw=Math.max(1,0.01*m); SP(g,rrD(x+sw/2,y+sw/2,w-sw,h-sw,r),{fill:'none',stroke:cMix(TH.ring,TH.page,0.55),'stroke-width':sw}); }
+  return R0; }
+function neonStroke(g,d,c,w){ SP(g,d,{fill:'none',stroke:cA(c,160),'stroke-width':2*w,filter:blur(1.6*w)}); SP(g,d,{fill:'none',stroke:c,'stroke-width':w}); SP(g,d,{fill:'none',stroke:cMix(c,WH,0.7),'stroke-width':Math.max(1,0.35*w)}); }
+function dsLamp(g,st,R,rr,c,lit){ const m=Math.min(R.w,R.h), d=rrD(R.x,R.y,R.w,R.h,rr), un=unlitC();
+  if(st===1){ if(!lit) SP(g,d,{fill:linG(R.x,R.y,R.x+0.4*m,R.y+R.h,CHROME,'reflect')});   // chrome-framed jewel
+    const bw=Math.max(1.5,0.1*m), I=inset(R,bw), id=rrD(I.x,I.y,I.w,I.h,Math.max(0,rr-bw));
+    if(lit) SP(g,id,{fill:cA(c,128),filter:blur(0.12*m)});
+    SP(g,id,{fill:radG(I.x+I.w/2,I.y+0.4*I.h,0.7*Math.max(I.w,I.h),lit?[[0,cMix(c,WH,0.45)],[0.55,c],[1,cMix(c,BK,0.35)]]:[[0,cMix(c,BK,0.7)],[0.55,cMix(c,BK,0.82)],[1,cMix(c,BK,0.92)]])});
+    SP(g,rrD(I.x+0.12*I.w,I.y+0.06*I.h,0.76*I.w,0.36*I.h,Math.max(0,rr-bw)*0.8),{fill:linBox('v',[[0,cA(WH,lit?96:48)],[1,cA(WH,0)]])}); return; }
+  if(st===2){ const s=0.3*R.h, sd=`M${R.x+s},${R.y}L${R.x+R.w},${R.y}L${R.x+R.w-s},${R.y+R.h}L${R.x},${R.y+R.h}Z`;   // slanted bar
+    if(!lit) SP(g,sd,{fill:cMix(un,c,0.12)}); else { SP(g,sd,{fill:cA(c,144),filter:blur(0.12*m)}); SP(g,sd,{fill:linBox('h',[[0,cMix(c,BK,0.25)],[0.5,c],[1,cMix(c,WH,0.35)]])}); } return; }
+  if(st===3){ if(lit) SP(g,d,{fill:cA(c,112),filter:blur(0.1*m)}); else SP(g,d,{fill:cMix(TH.page,BK,0.3)});   // dot matrix
+    SP(g,d,{fill:dotPat(R.x,R.y,Math.max(3,Math.min(10,m/6)),lit?c:cMix(un,c,0.15))}); return; }
+  if(st===4){ const w=Math.max(1.5,0.07*m), I=inset(R,w), id=rrD(I.x,I.y,I.w,I.h,Math.max(0,rr-w));   // neon tube
+    if(!lit) SP(g,id,{fill:'none',stroke:cMix(un,c,0.25),'stroke-width':w}); else { SP(g,id,{fill:cA(c,56)}); neonStroke(g,id,c,w); } return; }
+  if(!lit) SP(g,d,{fill:cMix(un,c,0.1),stroke:cMix(un,c,0.3),'stroke-width':1});
+  else { SP(g,d,{fill:cA(c,128),filter:blur(0.14*m)}); SP(g,d,{fill:linBox('v',[[0,cMix(c,WH,0.25)],[0.5,c],[1,cMix(c,BK,0.2)]])}); } }
+function dsLed(g,st,cx,cy,r,c,lit){
+  if(st===2) return dsLamp(g,2,{x:cx-0.75*r,y:cy-1.1*r,w:1.5*r,h:2.2*r},0,c,lit);
+  if(st===3){ const d=rrD(cx-0.85*r,cy-0.85*r,1.7*r,1.7*r,0.2*r); if(!lit) SP(g,d,{fill:cMix(unlitC(),c,0.15)}); else { SP(g,d,{fill:cA(c,176),filter:blur(0.5*r)}); SP(g,d,{fill:radBox(0.5,0.5,0.59,[[0,cMix(c,WH,0.55)],[1,c]])}); } return; }
+  dsLamp(g,st,{x:cx-r,y:cy-r,w:2*r,h:2*r},r,c,lit); }
+const rail=(R,vert,f)=>vert?{x:R.x+R.w*(1-f)/2,y:R.y,w:R.w*f,h:R.h}:{x:R.x,y:R.y+R.h*(1-f)/2,w:R.w,h:R.h*f};
+const barSegN=(L,t)=>Math.max(8,Math.min(60,Math.round(L/Math.max(4,0.4*t))));
+const barSegD=(R,vert,n,i)=>{ const p=(vert?R.h:R.w)/n; return vert?rrD(R.x,R.y+R.h-p*(i+0.85),R.w,0.7*p,1.5):rrD(R.x+p*(i+0.15),R.y,0.7*p,R.h,1.5); };
+function subR(R,vert,a,b){ if(a>b) [a,b]=[b,a]; return vert?{x:R.x,y:R.y+R.h*(1-b),w:R.w,h:R.h*(b-a)}:{x:R.x+R.w*a,y:R.y,w:R.w*(b-a),h:R.h}; }
+const slantD=(R,s,vert)=>vert?`M${R.x},${R.y+s}L${R.x+R.w},${R.y}L${R.x+R.w},${R.y+R.h-s}L${R.x},${R.y+R.h}Z`:`M${R.x+s},${R.y}L${R.x+R.w},${R.y}L${R.x+R.w-s},${R.y+R.h}L${R.x},${R.y+R.h}Z`;
+function dsBarTrack(g,st,R,vert){ const t=vert?R.w:R.h, un=unlitC();
+  if(st===1) SP(g,rrD(R.x,R.y,R.w,R.h,0.3*t),{fill:cMix(TH.page,BK,0.5),stroke:cA(BK,160),'stroke-width':1});
+  else if(st===2) SP(g,slantD(R,0.6*t,vert),{fill:un});
+  else if(st===3){ const n=barSegN(vert?R.h:R.w,t); let d=''; for(let i=0;i<n;i++) d+=barSegD(R,vert,n,i); SP(g,d,{fill:un}); }
+  else if(st===4){ const k=rail(R,vert,0.36); SP(g,rrD(k.x,k.y,k.w,k.h,0.18*t),{fill:un}); }
+  else { const k=rail(R,vert,Math.min(1,Math.max(3,0.45*t)/t)); SP(g,rrD(k.x,k.y,k.w,k.h,Math.min(k.w,k.h)/2),{fill:cMix(TH.page,BK,0.3),stroke:cMix(TH.ring,TH.page,0.6),'stroke-width':1}); } }
+function dsBarFill(g,st,R,a,b,c,vert){ const t=vert?R.w:R.h; if(Math.abs(b-a)<1e-4) return;
+  if(st===1){ const k=subR(R,vert,a,b); SP(g,rrD(k.x,k.y,k.w,k.h,0.3*t),{fill:linBox(vert?'h':'v',[[0,cMix(c,WH,0.45)],[0.45,c],[1,cMix(c,BK,0.35)]])}); }
+  else if(st===2){ const k=subR(R,vert,a,b), gg=S('g',{'clip-path':clipUrl(slantD(R,0.6*t,vert))});
+    gg.append(S('rect',{x:k.x,y:k.y,width:k.w,height:k.h,fill:cA(c,96),filter:blur(0.25*t)}), S('rect',{x:k.x,y:k.y,width:k.w,height:k.h,fill:cA(c,208)})); g.append(gg); }
+  else if(st===3){ const n=barSegN(vert?R.h:R.w,t), lo=Math.min(a,b), hi=Math.max(a,b); let d='';
+    for(let i=0;i<n;i++){ const u=(i+0.5)/n; if(u>=lo&&u<=hi) d+=barSegD(R,vert,n,i); }
+    if(d){ SP(g,d,{fill:cA(c,160),filter:blur(0.15*t)}); SP(g,d,{fill:c}); } }
+  else if(st===4){ const k=subR(rail(R,vert,0.36),vert,a,b), d=rrD(k.x,k.y,k.w,k.h,0.18*t), q=rail(k,vert,0.4);
+    SP(g,d,{fill:cA(c,144),filter:blur(0.3*t)}); SP(g,d,{fill:c}); SP(g,rrD(q.x,q.y,q.w,q.h,0.072*t),{fill:cMix(c,WH,0.6)}); }
+  else { const pr=rail(R,vert,Math.min(1,Math.max(3,0.45*t)/t)), k=subR(pr,vert,a,b), pr2=Math.min(pr.w,pr.h)/2, d=rrD(k.x,k.y,k.w,k.h,pr2);
+    SP(g,d,{fill:cA(c,96),filter:blur(0.8*pr2)}); SP(g,d,{fill:linBox(vert?(b>=a?'u':'v'):(b>=a?'h':'h'),[[0,cA(c,112)],[1,c]])}); } }
+// DialStyle.Icon for a symbol path drawn in a ±36 box (Indicator SymbolPath)
+function dsIcon(g,st,d,box,col,active){
+  const s=Math.min(box.w,box.h)/72, cx=box.x+box.w/2, cy=box.y+box.h/2, h=box.h, tf=`translate(${cx},${cy})${st===2?' skewX(-8.53)':''} scale(${s})`;
+  const ip=a=>S('path',Object.assign({d,transform:tf},a)), wrap=(a,...k)=>{ const gg=S('g',a); gg.append(...k); g.append(gg); };
+  if(active&&st!==4) wrap({filter:blur(0.08*h)}, ip({fill:cA(col,144)}));
+  if(st===1) g.append(ip({fill:linBox('v',[[0,cMix(col,WH,0.4)],[0.5,col],[1,cMix(col,BK,0.35)]])}));
+  else if(st===3) g.append(S('rect',{x:box.x,y:box.y,width:box.w,height:box.h,fill:dotPat(box.x,box.y,Math.max(3,Math.min(8,h/14)),col),'clip-path':clipUrl(d,tf)}));
+  else if(st===4){ const w=Math.max(1.5,0.045*h);   // hollow neon outline: a 2w stroke clipped to the icon leaves a w-wide inner edge
+    if(active){ wrap({filter:blur(2.5*w)}, ip({fill:'none',stroke:cA(col,192),'stroke-width':w/s})); g.append(ip({fill:cA(col,48)})); }
+    wrap({'clip-path':clipUrl(d,tf)}, ip({fill:'none',stroke:active?col:cA(col,160),'stroke-width':2*w/s})); }
+  else g.append(ip({fill:col})); }
+
+/* ---------- styled widget renderers (each one's DrawStyledStatic + DrawStyled) ---------- */
+function drawAnalogS(g,el,w,h,st){
+  const R=0.47*Math.min(w,h), cx=w/2, cy=h/2, o=dialOpts(el,cx,cy,R); o.ledGrowth=!!sv(el,'LedGrowth');
+  const v=wv(el.DataIndex,o.min,o.max), n=normV(o,v), zc=zoneAt(o,v), vc=zc||o.arcColor||TH.accent, nc=hexCss(sv(el,'NeedleColorHex'))||TH.needle;
+  const fD=circleD(cx,cy,R+2-0.085*R);
+  if(el.ShowBackground!==false && !skin(g,el,cx,cy,R)) dsFace(g,st,circleD(cx,cy,R+2),fD,cx,cy,R);
+  dsScale(g,st,cx,cy,R,o);
+  const inner=sv(el,'ShowInnerValue') && sv(el,'InnerDataIndex')>=0, lab=showLabel(el)?labelOf(el):'', ul=unitLine(el,o), both=[lab,ul].filter(Boolean).join('  ');
+  const cap=(t,dy,s,c,mw)=>TB(g,cx,cy+dy*R,t,s*R,c,{f:tfOf(st),maxW:mw*R});
+  if(st===1){ if(inner){ cap(lab,0.24,0.085,TH.glab,0.6); cap(ul,lab?0.33:0.28,0.07,TH.dim2,0.6); } else { cap(lab,-0.36,0.095,TH.glab,0.9); cap(ul,lab?-0.22:-0.30,0.075,TH.dim2,0.9); } }
+  else if(st===2){ if(inner) cap(both,0.64,0.085,TH.dim2,0.8); else { cap(lab,-0.30,0.10,TH.glab,0.9); cap(ul,0.64,0.085,TH.dim2,0.8); } }
+  else if(st===3){ if(inner) cap(both,0.37,0.09,TH.dim2,0.8); else { cap(lab,-0.30,0.10,TH.glab,0.8); cap(ul,0.37,0.09,TH.dim2,0.8); } }
+  else if(st===4){ if(inner) cap(both,0.33,0.085,TH.dim2,0.7); else { cap(lab,-0.27,0.09,TH.glab,0.7); cap(ul,0.33,0.085,TH.dim2,0.7); } }
+  else { if(inner) cap(lab,0.68,0.075,TH.glab,0.6); else { const u=unitOf(el,sv(el,'Unit')); cap(lab,-0.22,0.075,TH.glab,0.75); cap(u,0.66,0.085,TH.txt,0.6); if(o.scale>1) cap('×'+o.scale,u?0.78:0.66,0.065,TH.dim2,0.5); } }
+  dsValueRing(g,st,cx,cy,R,o,v,vc);
+  if(inner){ const Ri=st===5?0.8*R:R, y0=cy-Ri*(st===4?0.07:0), ii=sv(el,'InnerDataIndex'), iv=wv(ii);   // DrawInnerValue
+    if(sv(el,'ShowInnerArc')){ const [mn,mx]=chRange(ii), fr=clamp01((iv-mn)/((mx-mn)||1)), at={fill:'none','stroke-width':0.045*Ri,'stroke-linecap':'round'};
+      SP(g,arcPath(cx,y0-0.1*Ri,0.4*Ri,180,360),Object.assign({stroke:TH.bstrong},at)); if(fr>0) SP(g,arcPath(cx,y0-0.1*Ri,0.4*Ri,180,180+180*fr),Object.assign({stroke:hexCss(sv(el,'InnerArcColorHex'))||TH.accent},at)); }
+    TB(g,cx,y0-0.2*Ri,(valText(ii,iv)+' '+(chUnit(ii)||'')).trim(),0.12*Ri,TH.gval,{maxW:0.7*Ri});
+    TB(g,cx,y0-0.34*Ri,sv(el,'InnerShortName')||sv(el,'InnerLabel')||chName(ii),0.07*Ri,TH.glab,{f:FT.semi,maxW:0.62*Ri}); }
+  if(sv(el,'ShowTargetNeedle') && sv(el,'TargetDataIndex')>=0){ const tn=normV(o,wv(sv(el,'TargetDataIndex'),o.min,o.max)), tc=hexCss(sv(el,'TargetNeedleColorHex'))||TH.green;
+    if(st===3) ledMarker(g,cx,cy,R,o,tn,tc); else dsNeedle(g,st,cx,cy,R,angOf(o,tn),tc,false,1,true); }
+  if(st!==3) dsNeedle(g,st,cx,cy,R,angOf(o,n),nc,true);
+  dsHub(g,st,cx,cy,R,nc);
+  if(sv(el,'ShowValueText')!==false){ const txt=valText(el.DataIndex,v,sv(el,'Format')), sl=rangeSlots(o.min,o.max), gap=(o.start+o.end)/2+180;
+    if(st===1){ const [x,y]=polar(cx,cy,0.515*R,gap); readout(g,1,txt,x,y,0.15*R,sl,0.6*R); }
+    else if(st===2){ const [x,y]=polar(cx,cy,0.41*R,gap); readout(g,2,txt,x,y,0.22*R,sl,0.95*R); }
+    else if(st===3) readout(g,3,txt,cx,cy+0.05*R,0.34*R,sl,1.1*R,vc,zc);
+    else if(st===4) readout(g,4,txt,cx,cy,0.28*R,sl,1.0*R,vc);
+    else readout(g,5,txt,cx,cy+(inner?0.12:0.03)*R,(inner?0.10:0.125)*R,sl,0.75*R); }
+  if(st===1) dsGlass(g,fD,cx,cy,R);
+}
+function drawSmallS(g,el,w,h,st){
+  const outer=Math.min(w,h)*0.499, R=outer*0.875, cx=w/2, cy=h/2, py=cy+R*0.3, sR=R*0.96, o=dialOpts(el,cx,py,sR), cn=st===1||st===2, fD=circleD(cx,cy,outer-sR*0.085);
+  if(el.ShowBackground!==false) dsFace(g,st,circleD(cx,cy,outer),fD,cx,cy,outer);
+  dsScale(g,st,cx,py,sR,o);
+  TB(g,cx,cy+R*0.56,[showLabel(el)?labelOf(el):'',unitLine(el,o)].join('  ').trim(),R*0.12,TH.glab,{f:tfOf(st),maxW:R*1.1});
+  const v=wv(el.DataIndex,o.min,o.max), zc=zoneAt(o,v), vc=zc||o.arcColor||TH.accent;
+  dsValueRing(g,st,cx,py,sR,o,v,vc);
+  if(sv(el,'ShowValueText')) readout(g,st,valText(el.DataIndex,v,sv(el,'Format')),cx,py-sR*(cn?0.27:0.30),sR*(st===1?0.12:cn?0.15:st===5?0.17:0.24),rangeSlots(o.min,o.max),sR*0.8,vc,zc);
+  if(st!==3) dsNeedle(g,st,cx,py,sR,angOf(o,normV(o,v)),TH.needle,true);
+  dsHub(g,st,cx,py,sR,TH.needle);
+  if(st===1 && el.ShowBackground!==false) dsGlass(g,fD,cx,cy,outer);
+}
+function drawHalfS(g,el,w,h,st){
+  const R=Math.min(w,h)*0.42*1.06, cx=w/2, cy=h/2, o=dialOpts(el,cx,cy,R), mid=(o.start+o.end)/2, cn=st===1||st===2;
+  const D=r=>arcPath(cx,cy,r,o.start,o.end)+'Z', FR=(st===2||st===4)?R*1.12:R+2, f=tfOf(st);
+  if(el.ShowBackground!==false) dsFace(g,st,D(FR),D(FR-R*0.085),cx,cy,R);
+  dsScale(g,st,cx,cy,R,o);
+  const at=(k,a)=>polar(cx,cy,R*k,a), lab=showLabel(el)?labelOf(el):'', ul=unitLine(el,o);
+  if(st===5){ let [x,y]=at(0.27,mid); TB(g,x,y+R*0.03,lab,R*0.085,TH.glab,{f,maxW:R*0.75}); [x,y]=at(0.13,mid+180); TB(g,x,y+R*0.03,ul,R*0.075,TH.dim2,{f,maxW:R*0.6}); }
+  else { let [x,y]=at(st===1?0.40:cn?0.46:0.38,mid); TB(g,x,y+R*0.035,lab,R*(st===1?0.09:0.10),TH.glab,{f,maxW:R*0.8});
+    [x,y]=cn?at(st===1?0.29:0.33,mid):at(0.30,mid+180); TB(g,x,y+R*0.03,ul,R*0.08,TH.dim2,{f,maxW:R*0.8}); }
+  const v=wv(el.DataIndex,o.min,o.max), zc=zoneAt(o,v), vc=zc||o.arcColor||TH.accent;
+  dsValueRing(g,st,cx,cy,R,o,v,vc);
+  if(st!==3) dsNeedle(g,st,cx,cy,R,angOf(o,normV(o,v)),TH.needle,true);
+  dsHub(g,st,cx,cy,R,TH.needle);
+  if(sv(el,'ShowValueText')!==false){ const txt=valText(el.DataIndex,v,sv(el,'Format')), sl=rangeSlots(o.min,o.max);
+    const [x,y]=cn?at(0.3,mid+180):at(st===5?0.08:0.04,mid);
+    readout(g,st,txt,x,y,R*(cn?(st===1?0.13:0.17):st===5?0.13:0.26),sl,R*(cn?0.8:st===5?0.75:0.95),vc,zc); }
+  if(st===1 && el.ShowBackground!==false) dsGlass(g,D(R+2-R*0.085),cx,cy,R);
+}
+function drawTwinS(g,el,w,h,st){
+  const fR=Math.max(4,Math.min(w,h)/2-2), R=(st===2||st===4)?fR/1.12:fR-2, cx=w/2, cy=h/2, segs=(sv(el,'Segments')||[]).slice(0,2), N=segs.length;
+  if(el.ShowBackground!==false) dsFace(g,st,circleD(cx,cy,fR),circleD(cx,cy,fR-R*0.085),cx,cy,R);
+  if(!N) TB(g,cx,cy+R*0.04,'No channels',R*0.1,TH.dim2,{f:tfOf(st),maxW:R});
+  const TS=N===1?[0.42,1,0.10,-0.13,0.13,0.04,0.075,0.24,0.55]:[0.34,0,0.085,-0.11,0.11,0.02,0.065,0.20,0.34];   // TextSpot
+  const dyn=[];
+  segs.forEach((s,k)=>{
+    let a0=N===1?135:k===0?105:75, a1=N===1?405:k===0?255:-75; if(s.Reverse) [a0,a1]=[a1,a0];
+    const o={cx,cy,R,start:a0,end:a1,min:+s.DisplayedMin||0,max:+(s.DisplayedMax??100),major:s.MajorSteps??4,minor:s.MinorSteps??4,scale:1,zones:s.Zones,
+      labels:sv(el,'ShowTickLabels')!==false,majorTicks:sv(el,'ShowMajorTicks')!==false,minorTicks:sv(el,'ShowMinorTicks')!==false,arc:sv(el,'ShowArc')!==false};
+    dsScale(g,st,cx,cy,R,o);
+    const [ax,ay]=polar(cx,cy,R*TS[0],(a0+a1)/2+(TS[1]?180:0));
+    TB(g,ax,ay+R*TS[3],showLabel(el)?(s.Label||chName(s.DataIndex)):'',R*TS[2],TH.glab,{f:tfOf(st),maxW:R*TS[8]});
+    TB(g,ax,ay+R*TS[7],s.Unit||chUnit(s.DataIndex),R*TS[6],TH.dim2,{f:tfOf(st),maxW:R*TS[8]});
+    dyn.push([s,o,ax,ay]); });
+  for(const [s,o,ax,ay] of dyn){ const v=wv(s.DataIndex,o.min,o.max), zc=zoneAt(o,v);
+    dsValueRing(g,st,cx,cy,R,o,v,zc||TH.accent);
+    if(st!==3) dsNeedle(g,st,cx,cy,R,angOf(o,normV(o,v)),TH.needle,false,N>1?0.35:1);
+    if(sv(el,'ShowValueText')!==false){ const txt=valText(s.DataIndex,v), sl=rangeSlots(o.min,o.max), mw=R*TS[8], rw=readoutW(st,txt,1,sl);
+      readout(g,st,txt,ax,ay+R*TS[5],rw>0?Math.min(R*TS[4],mw/rw):R*TS[4],sl,mw,zc||TH.accent,zc); } }
+  dsHub(g,st,cx,cy,R,TH.needle);
+  if(st===1 && el.ShowBackground!==false) dsGlass(g,circleD(cx,cy,R+2-R*0.085),cx,cy,R);
+}
+const fmtTime=(d,h24,sec)=>{ const p=n=>String(n).padStart(2,'0'), hh=h24?p(d.getHours()):String((d.getHours()+11)%12+1); return hh+':'+p(d.getMinutes())+(sec?':'+p(d.getSeconds()):''); };
+function drawClockS(g,el,w,h,st){
+  const now=new Date(), bg=el.ShowBackground!==false, secOn=sv(el,'ShowSeconds')!==false, h24=sv(el,'Use24Hour')!==false, ampm=h24?'':(now.getHours()<12?'AM':'PM');
+  if(+(el.Settings||{}).Style===1){   // digital clock (ClockSettings.Style 1): DrawStyledDigital
+    const I=dsPanel(g,st,0,0,w,h,bg), t=fmtTime(now,h24,secOn), aw=ampm?I.h*0.25:0, maxW=I.w*0.86-aw;
+    let size=I.h*(st===1?0.36:st===3?0.48:0.42); const tw=readoutW(st,secOn?'00:00:00':'00:00',size,0); if(tw>maxW) size*=maxW/tw;
+    const x=I.x+I.w/2-aw/2, my=I.y+I.h/2; readout(g,st,t,x,my,size,0,maxW,TH.accent);
+    if(ampm) TB(g,x+readoutW(st,t,size,0)/2+I.h*0.04,my+size*0.5,ampm,I.h*0.16,TH.dim2,{f:tfOf(st),anchor:'start',maxW:aw});
+    return; }
+  const R=Math.min(w,h)*0.47, cx=w/2, cy=h/2, FR=R+2-R*0.085, o={cx,cy,R,start:-90,end:270,min:0,max:60,major:12,minor:4,scale:1,labels:false,majorTicks:true,minorTicks:true,arc:true,zones:[]};
+  if(bg) dsFace(g,st,circleD(cx,cy,R+2),circleD(cx,cy,FR),cx,cy,R);
+  dsScale(g,st,cx,cy,R,o);
+  if(sv(el,'ShowNumbers')!==false){ const nr=[0,FR-0.31*R,0.97*R,0.62*R,0.97*R,0.70*R][st], f=st===1?FT.retro:st===5?FT.ui:FT.cond, sz=R*(st===1?0.15:st===2?0.16:0.12), col=st<=2?TH.txt:TH.glab;
+    for(let i=0;i<12;i++){ const [x,y]=polar(cx,cy,nr,-90+i*30); TB(g,x,y+sz*0.36,i||12,sz,col,{f,skew:st===2?SK18:0}); } }
+  const s=now.getSeconds(), m=now.getMinutes(), hr=now.getHours()%12;
+  dsValueRing(g,st,cx,cy,R,o,secOn?s:m+s/60,TH.accent);
+  const tt=fmtTime(now,h24,false);
+  if(st===1||st===2){
+    if(sv(el,'ShowDigitalTime')!==false) readout(g,st,tt,cx,cy+R*(st===1?0.44:0.42),R*(st===1?0.11:0.13),0,R*0.8,TH.accent);
+    const hand=(a,len,wd)=>{ const t=len*0.16, d=st===2?`M${-t},${-wd}L${0.15*len},${-0.85*wd}L${len},${-0.2*wd}L${len},${0.2*wd}L${0.15*len},${0.85*wd}L${-t},${wd}Z`:`M${-t},${-wd}L${0.85*len},${-0.45*wd}L${len},0L${0.85*len},${0.45*wd}L${-t},${wd}Z`;
+      if(st===1) SP(g,d,{fill:cA(BK,128),filter:blur(0.8*wd),transform:`translate(${cx+0.5*wd},${cy+0.8*wd}) rotate(${a})`});
+      SP(g,d,{fill:TH.needle,transform:`translate(${cx},${cy}) rotate(${a})`}); };   // DialStyle.Hand
+    hand(-90+(hr+m/60)*30,R*0.5,R*0.04); hand(-90+m*6,R*0.74,R*0.028);
+    if(secOn){ const sc=st===2?TH.accent:'rgb(224,64,64)', rg=S('g',{transform:`translate(${cx},${cy}) rotate(${-90+s*6})`}), L=R*0.8, tl=R*0.2;   // StyledSecondHand
+      if(st===2) rg.append(S('path',{d:`M0,0L${L},0`,stroke:cA(sc,144),'stroke-width':R*0.03,filter:blur(R*0.02)}));
+      rg.append(S('path',{d:`M${-tl},0L${L},0`,stroke:sc,'stroke-width':Math.max(1,R*0.012),'stroke-linecap':'round'}), S('circle',{cx:-tl*0.55,cy:0,r:R*0.03,fill:sc})); g.append(rg); }
+    dsHub(g,st,cx,cy,R,TH.needle);
+    if(st===1 && bg) dsGlass(g,circleD(cx,cy,FR),cx,cy,R); }
+  else { if(st!==3 && secOn) dsNeedle(g,st,cx,cy,R,-90+s*6,TH.needle,false);
+    readout(g,st,tt,cx,cy,R*(st===3?0.24:st===5?0.14:0.26),0,R*(st===3?0.9:st===5?0.8:1.0),TH.accent);
+    if(ampm) TB(g,cx,cy+R*0.36,ampm,R*0.1,TH.dim2,{f:tfOf(st),maxW:R}); }
+}
+function drawScatterS(g,el,w,h,st){
+  const cx=w/2, cy=h/2, r=Math.min(w,h)*0.45, fR=Math.min(w,h)*0.5-1, un=unlitC(), cross=`M${cx-r},${cy}H${cx+r}M${cx},${cy-r}V${cy+r}`;
+  const ln=(d,c,wd,x)=>SP(g,d,Object.assign({fill:'none',stroke:c,'stroke-width':wd},x)), ring=(rr,c,wd,x)=>ln(circleD(cx,cy,rr),c,wd,x);
+  if(el.ShowBackground!==false) dsFace(g,st,circleD(cx,cy,fR),circleD(cx,cy,fR-r*0.085),cx,cy,fR);
+  if(st===1){ ln(cross,TH.dim,1); ring(r*0.5,TH.dim,1); let mj='', mi='';
+    for(let i=0;i<36;i++){ const M=i%9===0, [x0,y0]=polar(cx,cy,r*(M?0.88:0.94),i*10), [x1,y1]=polar(cx,cy,r,i*10), s=`M${x0},${y0}L${x1},${y1}`; if(M) mj+=s; else mi+=s; }
+    ln(mj,TH.txt,2); ln(mi,TH.dim,1); ring(r,TH.txt,1.5); }
+  else if(st===2){ ln(cross,un,1); ring(r*0.5,TH.dim,r*0.012); ring(r,TH.accent,r*0.03); }
+  else if(st===3){ const gg=S('g',{'clip-path':clipUrl(circleD(cx,cy,r))}); dsLamp(gg,3,{x:cx-r,y:cy-r,w:2*r,h:2*r},0,TH.accent,false); g.append(gg);
+    const da={'stroke-dasharray':`0.1 ${r*0.05}`,'stroke-linecap':'round'}, dw=Math.max(2,r*0.025); ring(r*0.5,TH.dim2,dw,da); ln(cross,TH.dim2,dw,da); ring(r,TH.accent,dw,da); }
+  else if(st===4){ ln(cross,un,1); ring(r*0.5,un,Math.max(1.5,r*0.012)); neonStroke(g,circleD(cx,cy,r),TH.accent,Math.max(1.5,r*0.018)); }
+  else { ln(cross,un,1); ring(r*0.5,cMix(TH.ring,TH.accent,0.2),Math.max(1.2,r*0.011)); ring(r,cA(TH.ring,208),Math.max(1.2,r*0.011)); }
+  const fs=Math.max(9,r*0.11), pad=r*0.06, lf=lblF(st);
+  TB(g,cx+r-pad*1.5,cy-pad,niceNum(+sv(el,'MaxRangeX')||2),fs,TH.glab,Object.assign({anchor:'end'},lf));
+  TB(g,cx+pad,cy-r+pad*1.5+fs,niceNum(+sv(el,'MaxRangeY')||2),fs,TH.glab,Object.assign({anchor:'start'},lf));
+  const [mnY,mxY]=chRange(el.DataIndex), [mnX,mxX]=chRange(sv(el,'DataIndexX'));
+  const py=(clamp01((wv(el.DataIndex)-mnY)/((mxY-mnY)||1))-0.5)*2, px=(clamp01((wv(sv(el,'DataIndexX'))-mnX)/((mxX-mnX)||1))-0.5)*2;
+  const dx=cx+px*r*0.9, dy=cy-py*r*0.9, mr=Math.max(4,r*0.06);
+  if(st===1) SCi(g,dx,dy,mr,{fill:radBox(0.35,0.325,0.7,[[0,cMix(TH.needle,WH,0.6)],[0.5,TH.needle],[1,cMix(TH.needle,BK,0.5)]])});
+  else if(st===2){ SCi(g,dx,dy,mr,{fill:cA(TH.accent,160),filter:blur(mr*0.6)}); ln(`M${dx-1.8*mr},${dy}H${dx+1.8*mr}M${dx},${dy-1.8*mr}V${dy+1.8*mr}`,TH.accent,Math.max(1.5,mr*0.3)); SCi(g,dx,dy,mr*0.5,{fill:cMix(TH.accent,WH,0.5)}); }
+  else if(st===3) dsLed(g,3,dx,dy,mr,TH.accent,true);
+  else if(st===4) neonStroke(g,circleD(dx,dy,mr),TH.accent,Math.max(1.5,mr*0.3));
+  else { SCi(g,dx,dy,mr*1.2,{fill:cA(TH.accent,192),filter:blur(mr*0.8)}); SCi(g,dx,dy,mr*0.6,{fill:TH.needle}); }
+}
+function drawTextS(g,el,w,h,st){
+  const bg=el.ShowBackground!==false, I=bg?dsPanel(g,st,0,0,w,h):st===1?inset({x:0,y:0,w,h},Math.max(2,0.06*Math.min(w,h))):{x:0,y:0,w,h};
+  const s=Math.max(3,I.h*0.06), sport=st===2, f=tfOf(st), unit=unitOf(el,sv(el,'Unit')), lh=I.h*0.3, lb=I.y+lh;
+  if(sport&&bg) SP(g,`M${I.x+1.2*s},${I.y}L${I.x+2.2*s},${I.y}L${I.x+s},${I.y+I.h}L${I.x},${I.y+I.h}Z`,{fill:TH.accent,'clip-path':clipUrl(rrD(I.x,I.y,I.w,I.h,8))});   // racing stripe
+  if(st===5){ if(showLabel(el)) TB(g,I.x+I.w/2,lb-0.2*lh,labelOf(el),0.85*lh,TH.glab,{f,maxW:0.9*I.w}); }
+  else { const ur=I.x+0.95*I.w, x=sport?I.x+3*s:I.x+0.05*I.w;
+    if(unit) TB(g,ur,lb-0.18*lh,unit,0.4*lh,TH.dim2,{f,anchor:'end',maxW:0.3*I.w});
+    if(showLabel(el)) TB(g,x,lb-0.18*lh,labelOf(el),0.85*lh,TH.glab,{f,anchor:'start',maxW:(unit?I.x+0.62*I.w:ur)-x}); }
+  const mm=sv(el,'ShowMinMax'), vl=sport?I.x+3*s:I.x+0.06*I.w, vr=I.x+0.94*I.w, vt=I.y+0.3*I.h, vb=I.y+I.h-(mm?0.18:0.06)*I.h, my=(vt+vb)/2, mx=(vl+vr)/2;
+  const txt=valText(el.DataIndex,wv(el.DataIndex),sv(el,'Format')), maxW=0.95*(vr-vl); let size=(vb-vt)*[0,0.5,0.55,0.62,0.55,0.42][st];
+  if(st===5&&unit){ const gap=0.25*size, tot=sz=>measure(txt,1.36*sz,FT.ui)+0.25*sz+measure(unit,0.62*sz,FT.ui); if(tot(size)>0.95*I.w) size*=0.95*I.w/tot(size);
+    const x0=mx-tot(size)/2, by=my+size*1.36*0.36; TB(g,x0,by,txt,1.36*size,TH.gval,{anchor:'start'}); TB(g,x0+measure(txt,1.36*size,FT.ui)+0.25*size,by,unit,0.62*size,TH.dim,{anchor:'start'}); }
+  else { const rw=readoutW(st,txt,size,3); if(rw>maxW) size*=maxW/rw; readout(g,st,txt,mx,my,size,3,maxW,TH.accent); }
+  if(mm){ const ms=Math.min(I.h*0.1,14), fy=I.y+I.h-I.h*0.09+ms*0.36; TB(g,I.x+8+(sport?1.5*s:0),fy,'MIN --',ms,TH.dim,{anchor:'start'}); TB(g,I.x+I.w-8,fy,'MAX --',ms,TH.dim,{anchor:'end'}); }
+}
+function drawBarS(g,el,w,h,st){   // HorizontalBar's styled path isn't decoded: the styled card, fonts and BarTrack/BarFill
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), vert=!!sv(el,'IsVertical'), f=tfOf(st);
+  const mn=+sv(el,'DisplayedMin'), mx=+sv(el,'DisplayedMax'), v=wv(el.DataIndex,mn,mx), t=clamp01((v-mn)/((mx-mn)||1)), unit=unitOf(el,sv(el,'Unit'));
+  let fill=TH.accent; for(const z of sv(el,'Zones')||[]) if(v>=+z.From&&v<=+z.To){ const c=rgbaCss(z.Color); if(c) fill=c; }
+  const txt=valText(el.DataIndex,v,sv(el,'Format')), hy=P.y+P.h*(vert?0.1:0.2), hs=Math.min(P.h*(vert?0.08:0.15),P.w*0.16);
+  if(showLabel(el)) TB(g,P.x+0.07*P.w,hy+hs*0.36,labelOf(el),hs,TH.glab,{f,anchor:'start',maxW:P.w*0.4});
+  if(unit) TB(g,P.x+0.95*P.w,hy+hs*0.36,unit,hs*0.6,TH.dim2,{f,anchor:'end',maxW:P.w*0.14});
+  let rs=hs*(st===1?0.8:1.05); const rmax=P.w*0.36, rw=readoutW(st,txt,rs,3); if(rw>rmax) rs*=rmax/rw;
+  readout(g,st,txt,P.x+P.w*0.64,hy,rs,st===1||st===3?3:0,rmax,fill);
+  const T=vert?{x:P.x+P.w*0.38,y:P.y+P.h*0.22,w:P.w*0.24,h:P.h*0.56}:{x:P.x+P.w*0.07,y:P.y+P.h*0.4,w:P.w*0.86,h:P.h*0.18};
+  if(st===3 && !vert){   // LED ring: segments that grow taller along the bar, bottom-aligned
+    const n=barSegN(T.w,T.h)>16?16:barSegN(T.w,T.h), p=T.w/n; let d='', ld='';
+    for(let i=0;i<n;i++){ const hh=T.h*(0.45+0.55*i/(n-1)), s=rrD(T.x+p*(i+0.15),T.y+T.h-hh,0.7*p,hh,1.5); if((i+0.5)/n<=t) ld+=s; else d+=s; }
+    if(d) SP(g,d,{fill:unlitC()}); if(ld){ SP(g,ld,{fill:cA(fill,160),filter:blur(0.15*T.h)}); SP(g,ld,{fill}); } }
+  else if(st===5){ const k=rail(T,vert,0.35), pr=Math.min(k.w,k.h)/2; SP(g,rrD(k.x,k.y,k.w,k.h,pr),{fill:cMix(TH.page,BK,0.3),stroke:cMix(TH.ring,TH.page,0.6),'stroke-width':1});
+    if(t>0) dsBarFill(g,5,T,0,t,fill,vert); const tc=zoneAt({zones:sv(el,'Zones')},v)||TH.green, [kx,ky]=vert?[k.x+k.w/2,k.y+k.h*(1-t)]:[k.x+k.w*t,k.y+k.h/2], kr=Math.min(T.w,T.h)*0.45;
+    SCi(g,kx,ky,kr*1.3,{fill:cA(tc,128),filter:blur(kr*0.5)}); SCi(g,kx,ky,kr,{fill:tc}); }
+  else { dsBarTrack(g,st,T,vert); if(t>0) dsBarFill(g,st,T,0,t,fill,vert); }
+  // scale under (or beside) the track: 4 steps, 2 minor ticks between
+  const ns=Math.min(P.h*0.11,P.w*0.1), tk=new Map(), add=(c,d)=>tk.set(c,(tk.get(c)||'')+d);
+  for(let i=0;i<=12;i++){ const u=i/12, maj=i%3===0, len=(maj?0.07:0.04)*P.h;
+    if(vert){ const y=T.y+T.h*(1-u), x=T.x+T.w+4; if(st>=3) add(maj?TH.dim:TH.dim2,circleD(x+2,y,maj?1.5:1)); else add(maj?TH.txt:TH.dim,`M${x},${y}h${len}`);
+      if(maj) TB(g,x+len+3,y+ns*0.36,niceNum(mn+(mx-mn)*u),ns,TH.dim2,{f,anchor:'start',skew:st===2?SK18:0}); continue; }
+    const x=T.x+T.w*u, y=T.y+T.h+P.h*0.1;
+    if(st>=3){ if(maj||st!==3) add(maj?TH.dim:TH.dim2,circleD(x,y+len/2,maj?1.6:1)); }
+    else add(maj?TH.txt:TH.dim,st===2?`M${x+len*0.25},${y}l${-len*0.5},${len}`:`M${x},${y}v${len}`);
+    if(maj) TB(g,x,P.y+P.h*0.92,niceNum(mn+(mx-mn)*u),ns,st===1||st===2?TH.txt:TH.dim2,{f,skew:st===2?SK18:0}); }
+  for(const [c,d] of tk) SP(g,d,st>=3?{fill:c}:{fill:'none',stroke:c,'stroke-width':st===2?1.6:1.2});
+}
+function drawShiftS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), vert=!!sv(el,'IsVertical'), sym=!!sv(el,'Symmetrical'), maxR=+sv(el,'MaxRpm')||8000, rpm=wv(el.DataIndex,0,maxR);
+  const zs=['Zone1','Zone2','Zone3'].map(k=>sv(el,k)||{}), base=[];
+  zs.forEach((z,k)=>{ const n=Math.max(0,+z.LedCount||0), s0=+z.StartRpm||0, s1=k<2&&zs[k+1].StartRpm?+zs[k+1].StartRpm:maxR; for(let i=0;i<n;i++) base.push({on:rpm>=s0+(s1-s0)*i/Math.max(1,n), c:hexCss(z.ColorHex)||TH.green}); });
+  const Nb=base.length, N=Math.max(1,sym?2*Nb:Nb), lit=base.filter(b=>b.on).length;
+  const th=Math.min(0.1*P.h,0.32*P.w), pad=0.08*P.w;
+  const A=vert?{x:P.x+pad,y:P.y+3+th+pad/2,w:P.w-2*pad,h:P.h-3-2*th-pad}:{x:P.x+0.025*P.w,y:P.y+3+0.12*P.h,w:0.95*P.w,h:P.h*(1-0.12-0.25-0.06)-3};
+  const along=vert?A.h:A.w, cross=vert?A.w:A.h, pitch=along/N, r=Math.max(0.5,Math.min(pitch*0.38,cross*0.42));
+  const pos=p=>vert?[A.x+A.w/2,A.y+A.h-pitch*(p+0.5)]:[A.x+pitch*(p+0.5),A.y+A.h/2];
+  const idx=p=>{ let j=sym&&p>=Nb?2*Nb-1-p:p; if(sv(el,'Reversed')) j=Nb-1-j; return j; };
+  for(const pass of [0,1]) for(let p=0;p<(sym?2*Nb:Nb);p++){ const j=idx(p), b=base[j]; if(!b||(pass&&!b.on)) continue; const [x,y]=pos(p); dsLed(g,st,x,y,r,b.c,!!pass); }
+  const fs=(vert?th:0.25*P.h)*0.6, lf=lblF(st), ac=lit?base[lit-1].c:TH.dim;
+  if(vert){ if(showLabel(el)) TB(g,P.x+P.w/2,rowBase(P.y+3,th,fs),labelOf(el),fs,TH.glab,Object.assign({maxW:0.9*P.w},lf));
+    if(sv(el,'ShowValue')!==false) valTextS(g,st,Math.round(rpm)+' rpm',P.x+P.w/2,rowBase(P.y+P.h-th,th,fs),fs,ac,{maxW:0.9*P.w}); }
+  else { const ry=P.y+0.75*P.h, rb=rowBase(ry,0.25*P.h,fs);
+    if(showLabel(el)) TB(g,P.x+0.025*P.w,rb,labelOf(el),fs,TH.glab,Object.assign({anchor:'start',maxW:0.95*P.w*0.5},lf));
+    if(sv(el,'ShowValue')!==false) valTextS(g,st,Math.round(rpm)+' rpm',P.x+0.975*P.w,rb,fs,ac,{anchor:'end',maxW:0.95*P.w*0.48}); }
+}
+function drawWarningS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), on=warnState(el), v=wv(el.DataIndex);
+  const flash=on&&sv(el,'FlashOnWarning')&&SIM.on&&Math.floor(performance.now()/1000*(+sv(el,'FlashHz')||2)*2)%2;
+  const col=hexCss(on?sv(el,'WarningColorHex'):sv(el,'NormalColorHex'))||'#1b3a1f', ft={y:P.y+0.75*P.h,h:0.25*P.h};
+  const L={x:P.x+0.04*P.w,y:P.y+0.08*P.h,w:0.92*P.w,h:Math.max(1,P.h*(1-0.08-0.25)-3)}, rr=st===4?Math.min(L.h/2,12):Math.min(L.h*0.25,8);
+  dsLamp(g,st,L,rr,hexCss(sv(el,'WarningColorHex'))||'rgb(224,64,64)',false);
+  if(!flash) dsLamp(g,st,L,rr,col,true);
+  const lf=lblF(st), fs=ft.h*0.58, mw=(P.w*0.92-4)*0.5;
+  if(showLabel(el)) TB(g,P.x+0.04*P.w+2,rowBase(ft.y,ft.h,fs),labelOf(el),fs,TH.glab,Object.assign({anchor:'start',maxW:mw},lf));
+  if(on&&!flash&&sv(el,'WarningText')){ const s=L.h*0.5, p=rgbOf(col), luma=(0.299*p[0]+0.587*p[1]+0.114*p[2])/255;
+    TB(g,L.x+L.w/2,L.y+L.h/2+s*0.36,sv(el,'WarningText'),s,st===3||st===4?cMix(col,WH,0.6):luma<=0.4?'rgba(240,240,240,0.9)':'rgb(24,24,24)',Object.assign({},lf,{maxW:L.w*0.85})); }
+  const p=rgbOf(col); valTextS(g,st,niceNum(v),P.x+0.96*P.w-2,rowBase(ft.y,ft.h,ft.h*0.55),ft.h*0.55,cA(col,Math.max(119,p[3])),{anchor:'end',maxW:(P.w*0.92-4)*0.48});
+}
+function drawIndicatorS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), v=wv(el.DataIndex), on=cmpInd(sv(el,'Operator'),v,+sv(el,'Threshold'));
+  const col=hexCss(on?sv(el,'ActiveColorHex'):sv(el,'PassiveColorHex'))||'#444', ft={y:P.y+0.8*P.h,h:0.2*P.h};
+  const a0={x:P.x+0.1*P.w,y:P.y+2+0.1*P.h,w:0.8*P.w,h:P.h*0.6-2}, A={x:a0.x+a0.w*0.06,y:a0.y+a0.h*0.06,w:a0.w*0.88,h:a0.h*0.88};
+  if(showLabel(el)){ const fs=ft.h*0.52; TB(g,P.x+0.06*P.w,rowBase(ft.y,ft.h,fs),labelOf(el),fs,TH.glab,Object.assign({anchor:'start',maxW:P.w*0.88*0.5},lblF(st))); }
+  dsIcon(g,st,sv(el,'SymbolPath')||'M 0,-36 L 31,18 L -31,18 Z',A,col,on);
+  if(sv(el,'ShowValue')!==false){ const fs=ft.h*0.5; valTextS(g,st,Math.abs(v)>=10?v.toFixed(0):v.toFixed(1),P.x+0.94*P.w,rowBase(ft.y,ft.h,fs),fs,col,{anchor:'end',maxW:P.w*0.88*0.48}); }
+}
+function drawDeviationS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), vert=!!sv(el,'IsVertical'), lf=lblF(st);
+  const a=wv(el.DataIndex), ti=sv(el,'TargetDataIndex'), tgt=ti>=0?wv(ti,...chRange(el.DataIndex)):+(sv(el,'TargetValue')||0);
+  const rng=+sv(el,'DeviationRange')||1, d=a-tgt, dec=Math.max(decimalsFor(CH.get(+el.DataIndex)),1), n=Math.max(-1,Math.min(1,d/rng));
+  const col=Math.abs(n)<0.33?'rgb(61,184,90)':Math.abs(n)<0.66?'rgb(224,160,32)':'rgb(224,64,64)';
+  const dt=(d>=0?'+':'')+(sv(el,'ShowPercent')?(d/(tgt||1)*100).toFixed(0)+'%':d.toFixed(dec)), R=niceNum(rng);
+  const lab=showLabel(el)?labelOf(el):'', mark=(T)=>SP(g,vert?`M${T.x-3},${T.y+T.h/2}H${T.x+T.w+3}`:`M${T.x+T.w/2},${T.y-3}V${T.y+T.h+3}`,{stroke:st===1?TH.txt:TH.bstrong,'stroke-width':st===1?2:1.5});
+  if(!vert){ const hd={y:P.y,h:0.47*P.h}, tz={y:P.y+0.47*P.h,h:0.32*P.h}, ft={y:P.y+0.79*P.h,h:0.21*P.h}, T={x:P.x+0.04*P.w,y:tz.y+0.1*tz.h,w:0.92*P.w,h:0.8*tz.h};
+    TB(g,P.x+0.04*P.w,hd.y+0.42*hd.h*0.8,lab,0.42*hd.h*0.65,TH.glab,Object.assign({anchor:'start',maxW:0.92*P.w},lf));
+    dsBarTrack(g,st,T,false); mark(T);
+    const fy=ft.y+0.72*ft.h, fs=0.55*ft.h, mw=0.92*P.w*0.3;
+    TB(g,P.x+0.04*P.w,fy,'-'+R,fs,TH.dim2,Object.assign({anchor:'start',maxW:mw},lf)); TB(g,P.x+P.w/2,fy,'0',fs,TH.dim2,Object.assign({maxW:mw},lf)); TB(g,P.x+0.96*P.w,fy,'+'+R,fs,TH.dim2,Object.assign({anchor:'end',maxW:mw},lf));
+    dsBarFill(g,st,T,0.5,0.5+0.5*n,col,false);
+    const rh=0.56*hd.h, by=hd.y+0.44*hd.h+0.72*rh, vs=rh*0.52, vm=0.92*P.w*0.31;
+    valTextS(g,st,'A:'+a.toFixed(dec),P.x+0.04*P.w,by,vs,TH.dim,{anchor:'start',maxW:vm}); valTextS(g,st,'T:'+tgt.toFixed(dec),P.x+P.w/2,by,vs,TH.dim,{maxW:vm}); valTextS(g,st,dt,P.x+0.96*P.w,by,vs,col,{anchor:'end',maxW:vm}); }
+  else { const hd={y:P.y,h:0.1*P.h}, tz={y:P.y+0.1*P.h,h:0.6*P.h}, ft={y:P.y+0.7*P.h,h:0.3*P.h}, T={x:P.x+0.22*P.w,y:tz.y+0.13*tz.h,w:0.56*P.w,h:0.74*tz.h};
+    TB(g,P.x+P.w/2,hd.y+hd.h-0.15*hd.h,lab,0.6*hd.h,TH.glab,Object.assign({maxW:0.92*P.w},lf));
+    dsBarTrack(g,st,T,true); mark(T);
+    const rs=0.13*tz.h*0.6; TB(g,P.x+P.w/2,T.y-2,'+'+R,rs,TH.dim2,lf); TB(g,P.x+P.w/2,tz.y+tz.h-2,'-'+R,rs,TH.dim2,lf);
+    dsBarFill(g,st,T,0.5,0.5+0.5*n,col,true);
+    const ty=ft.h/3, vs=ty*0.55; [['A:'+a.toFixed(dec),TH.dim],['T:'+tgt.toFixed(dec),TH.dim],[dt,col]].forEach(([t,c],i)=>valTextS(g,st,t,P.x+P.w/2,ft.y+ty*(0.72+i),vs,c,{maxW:0.92*P.w})); }
+}
+function drawMapperS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), rh=0.28*P.h;
+  if(showLabel(el)){ const fs=rh*0.52; TB(g,P.x+0.05*P.w,P.y+rh-0.2*rh,labelOf(el),fs,TH.glab,Object.assign({anchor:'start',maxW:0.9*P.w},lblF(st))); }
+  const v=wv(el.DataIndex), maps=sv(el,'Mappings')||[], hit=maps.find(m=>v>=+m.From-0.5&&v<=+m.To+0.5&&(+m.From===+m.To?Math.round(v)===+m.From:true));
+  const txt=hit?hit.Text:(sv(el,'FallbackText')??'—'), vy=P.y+rh, vh=P.h-rh, fs=vh*(st===2?0.62:0.58);
+  valTextS(g,st,txt,P.x+P.w/2,rowBase(vy,vh,fs),fs,TH.gval,{f:st===2?FT.cond:st===3?FT.ui:tfOf(st),skew:st===2,maxW:0.9*P.w,accent:TH.accent});
+}
+function drawMultiValueS(g0,el,w0,h0,st){
+  const P=dsPanel(g0,st,0,0,w0,h0,el.ShowBackground!==false), g=S('g',{transform:`translate(${P.x},${P.y})`}), w=P.w, h=P.h, f=tfOf(st); g0.append(g);
+  const rows=sv(el,'Rows')||[], fs=Math.min(h*0.11,w*0.1), mm=sv(el,'ShowMinMax')!==false, B=(y,s)=>y+0.36*s;
+  TB(g,8,B(h*0.12,fs*1.05),sv(el,'Title')||labelOf(el),fs*1.05,TH.glab,{f,anchor:'start',maxW:w*0.7});
+  TB(g,w-8,B(h*0.12,fs*0.8),sv(el,'Unit')||(rows[0]?chUnit(rows[0].DataIndex):''),fs*0.8,TH.dim2,{f,anchor:'end'});
+  g.append(S('line',{x1:6,x2:w-6,y1:h*0.21,y2:h*0.21,stroke:TH.edge}));
+  const cols=mm?[['NOW',0.62],['MIN',0.8],['MAX',0.95]]:[['NOW',0.95]];
+  for(const [t,x] of cols) TB(g,w*x,B(h*0.3,fs*0.72),t,fs*0.72,TH.dim2,{f,anchor:'end'});
+  const y0=h*0.38, rh=(h-y0-4)/Math.max(1,rows.length);
+  rows.forEach((r,i)=>{ const y=y0+rh*i, cy=y+rh/2, ns=Math.min(fs,rh*0.55); if(i%2) g.append(S('rect',{x:5,y,width:w-10,height:rh,fill:cA(TH.track,110),rx:3}));
+    TB(g,10,B(cy,Math.min(fs,rh*0.6)),r.Label||chName(r.DataIndex),Math.min(fs,rh*0.6),TH.glab,{f,anchor:'start',maxW:w*0.42});
+    valTextS(g,st,SIM.on?valText(r.DataIndex,wv(r.DataIndex)):'–',w*cols[0][1],B(cy,ns),ns,SIM.on?TH.gval:TH.dim2,{anchor:'end'});
+    if(mm){ valTextS(g,st,'–',w*0.8,B(cy,ns),ns,TH.dim2,{anchor:'end'}); valTextS(g,st,'–',w*0.95,B(cy,ns),ns,TH.dim2,{anchor:'end'}); } });
+}
+function drawSwitchS(g,el,w,h,st){
+  const P=dsPanel(g,st,0,0,w,h,el.ShowBackground!==false), f=tfOf(st), la={y:P.y,h:0.28*P.h}, ta={y:P.y+0.28*P.h,h:0.54*P.h}, sa={y:P.y+0.82*P.h,h:0.18*P.h};
+  if(showLabel(el)) TB(g,P.x+P.w/2,la.y+0.8*la.h,sv(el,'SwitchName')||labelOf(el),0.52*la.h,TH.glab,{f,maxW:0.9*P.w});
+  const on=el.DataIndex>=0?wv(el.DataIndex)>0.5:preview>0.5, onC=hexCss(sv(el,'OnColorHex'))||'#ff5959', offC=hexCss(sv(el,'OffColorHex'))||'#777777', kc=on?onC:offC;
+  let th=0.82*ta.h; const tw=Math.min(0.8*P.w,2.8*th); th=Math.min(th,tw/1.6);
+  const T={x:P.x+(P.w-tw)/2,y:ta.y+(ta.h-th)/2,w:tw,h:th}, r=0.42*th, kx=on?T.x+tw-th/2:T.x+th/2, my=T.y+th/2;
+  dsBarTrack(g,st,T,false); if(on) dsBarFill(g,st,T,0,(kx-T.x)/tw,kc,false);
+  if(st===1) SCi(g,kx,my+1,r,{fill:radBox(0.325,0.3,0.75,[[0,'rgb(244,244,248)'],[0.45,'rgb(138,138,148)'],[1,'rgb(38,38,44)']])});
+  else if(st===2) dsLamp(g,2,{x:kx-0.7*r,y:T.y-0.1*th,w:1.4*r,h:1.2*th},0,WH,true);
+  else if(st===3) dsLed(g,3,kx,my,0.9*r,cMix(WH,kc,0.4),true);
+  else if(st===4) neonStroke(g,circleD(kx,my,0.8*r),kc,Math.max(1.5,0.18*r));
+  else { SCi(g,kx,my,0.8*r,{fill:on?cA(kc,144):cA(BK,144),filter:blur(0.3*r)}); SCi(g,kx,my,0.72*r,{fill:cMix(TH.needle,kc,0.12)}); }
+  const fs=sa.h*0.62; TB(g,P.x+P.w/2,rowBase(sa.y,sa.h,fs),on?(sv(el,'OnLabel')||'ON'):(sv(el,'OffLabel')||'OFF'),fs,TH.dim,Object.assign({maxW:0.92*P.w},lblF(st)));
+}
+function drawLiquidGen2(g,el,w,h){   // LiquidGauge has only two looks: legacy, and Gen2 when the theme's style is Gen2
+  const r=Math.min(w,h)*0.499-3, cx=w/2, cy=h/2; if(r<2) return;
+  const mn=+sv(el,'DisplayedMin'), mx=+sv(el,'DisplayedMax'), v=wv(el.DataIndex,mn,mx), t=clamp01((v-mn)/((mx-mn)||1)), pct=t*100;
+  let liq=intCss(sv(el,'LiquidColorArgb'))||'#2f70c2';
+  if(sv(el,'EnableWarningColors')){ if(pct>=+sv(el,'DangerAtPercent')) liq=intCss(sv(el,'DangerColorArgb')); else if(pct>=+sv(el,'WarnAtPercent')) liq=intCss(sv(el,'WarnColorArgb')); }
+  if(el.ShowBackground!==false) dsFace(g,5,circleD(cx,cy,r),circleD(cx,cy,r),cx,cy,r);
+  const sy=cy+r-2*r*t, gg=S('g',{'clip-path':clipUrl(circleD(cx,cy,r))}); g.append(gg);
+  if(t>0){ gg.append(S('rect',{x:cx-r,y:sy,width:2*r,height:cy+r-sy,fill:linBox('v',[[0,cA(liq,192)],[0.3,cA(liq,96)],[1,cA(liq,28)]])}));
+    gg.append(S('path',{d:`M${cx-r},${sy}H${cx+r}`,stroke:cA(liq,176),'stroke-width':r*0.05,filter:blur(r*0.03)}), S('path',{d:`M${cx-r},${sy}H${cx+r}`,stroke:cA(cMix(liq,WH,0.6),224),'stroke-width':Math.max(1,r*0.014)})); }
+  const vt=sv(el,'DisplayMode')==1?valText(el.DataIndex,v)+' '+unitOf(el,sv(el,'Unit')):Math.round(pct)+'%', vs=r*0.3;
+  if(sv(el,'DisplayMode')!=2){ TB(g,cx,cy+r*0.13,vt,vs,cA(BK,110),{maxW:r*1.4,filter:blur(vs*0.08)}); TB(g,cx,cy+r*0.13,vt,vs,TH.gval,{maxW:r*1.4}); }
+  if(showLabel(el)) TB(g,cx,cy-r*0.42,labelOf(el),r*0.14,TH.glab,{maxW:r*1.2});
+}
+const SDRAW={TextWidget:drawTextS, AnalogGaugeWidget:drawAnalogS, HalfGaugeWidget:drawHalfS, SmallGaugeWidget:drawSmallS, MultiGaugeWidget:drawTwinS, HorizontalBarWidget:drawBarS,
+  DeviationBarWidget:drawDeviationS, ShiftLightWidget:drawShiftS, WarningLightWidget:drawWarningS, IndicatorWidget:drawIndicatorS, ValueMapperWidget:drawMapperS,
+  MultiValueWidget:drawMultiValueS, SwitchWidget:drawSwitchS, ClockWidget:drawClockS, ScatterPlotWidget:drawScatterS,
+  LiquidGaugeWidget:(g,el,w,h,st)=>st===5?drawLiquidGen2(g,el,w,h):drawLiquid(g,el,w,h),
+  GpsTrackWidget:(g,el,w,h,st)=>{ if(st===5){ dsPanel(g,5,0,0,w,h,el.ShowBackground!==false); el={...el,ShowBackground:false}; } drawGps(g,el,w,h); }};
 const DRAW = {TextWidget:drawText, AnalogGaugeWidget:drawAnalog, HalfGaugeWidget:drawHalf, SmallGaugeWidget:drawSmall, MultiGaugeWidget:drawTwin, HorizontalBarWidget:drawBar,
   DeviationBarWidget:drawDeviation, LiquidGaugeWidget:drawLiquid, ShiftLightWidget:drawShift, WarningLightWidget:drawWarning, IndicatorWidget:drawIndicator, ValueMapperWidget:drawMapper,
   MultiValueWidget:drawMultiValue, SwitchWidget:drawSwitch, ClockWidget:drawClock, ScatterPlotWidget:drawScatter, GpsTrackWidget:drawGps, ImageWidget:drawImageW, CustomWidget:drawCustom};
@@ -1200,7 +1814,7 @@ function drawItem(el, idx){
   const r=itemRect(el), {w,h}=r;
   const g=S('g',{class:'item', 'data-i':idx, transform:`translate(${r.x},${r.y})`});
   if(el.ShadowEnabled){ const a=(+el.ShadowAngle||90)*Math.PI/180, d=+el.ShadowDistance||4; g.setAttribute('style',`filter:drop-shadow(${(Math.cos(a)*d).toFixed(1)}px ${(Math.sin(a)*d).toFixed(1)}px ${((+el.ShadowSpread||10)/2).toFixed(1)}px ${hexCss(el.ShadowColorHex)||'rgba(0,0,0,.6)'})`); }
-  const fn=DRAW[wtOf(el).cls];
+  const cls=wtOf(el).cls, st=SDRAW[cls]?styleOf(el):0, fn=st?(g,e,w,h)=>SDRAW[cls](g,e,w,h,st):DRAW[cls];
   try{ if(fn) fn(g, el, w, h); else { card(g, el, w, h); TF(g, w/2, h/2, typeName(el), 14, w-10, TH.dim, 'middle'); } }
   catch(e){ console.warn('draw', e); card(g, el, w, h); TF(g, w/2, h/2, typeName(el)+' (?)', 12, w-10, '#c66', 'middle'); }
   g.append(S('rect',{x:0, y:0, width:w, height:h, fill:'transparent'}));   // makes the whole box clickable
