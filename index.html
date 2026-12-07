@@ -385,8 +385,20 @@ function parseTuneSim(kv){
   const s={};
   if(n('Engine Cylcount')>0) s.cyl=n('Engine Cylcount');
   if(n('Revlimit RPM')>500) s.revLimit=n('Revlimit RPM');
-  const g=[]; for(let i=1;i<=8;i++){ const r=n('VSS gearratio '+i); if(r>0) g.push(r); else break; }
-  if(g.length>=2) s.kmh1000=g;                       // km/h at 1000 rpm in each gear (MaxxECU VSS gear detection)
+  // km/h at 1000 rpm in each gear. With the gear from a TCU over CAN (VSS gear enable 11) the ECU's own
+  // calculated-gear table is unused and holds leftovers, so work it out from the gearbox ratios, final
+  // drive and tyre size instead (issue #1). Otherwise use that table, up to its gear count.
+  if(n('VSS gear enable')===11){
+    const fd=n('TransCtrl FinalGear')||n('Trac DriveShaft FinalGear'), circ=Math.max(n('Wheelspeed 3 Cirumference')||0, n('Wheelspeed 1 Cirumference')||0);
+    let cnt=n('Blip GearCount')||8; const mx=n('Dodge 8HP Limit Max Gear'); if(mx>0) cnt=Math.min(cnt,mx);
+    const g=[]; if(fd>0 && circ>0) for(let i=1;i<=cnt;i++){ const r=n('Blip Ratio '+i); if(r>0) g.push(Math.round(1000/(r*fd)*circ/1e6*60*10)/10); else break; }
+    if(g.length>=2){ s.kmh1000=g; s.gearSrc='TCU'; }
+  }
+  if(!s.kmh1000){
+    const cnt=n('VSS gearcalc gears')>=2?n('VSS gearcalc gears'):8;
+    const g=[]; for(let i=1;i<=cnt;i++){ const r=n('VSS gearratio '+i); if(r>0) g.push(r); else break; }
+    if(g.length>=2) s.kmh1000=g;
+  }
   const sl=[]; for(let i=1;i<=8;i++){ const r=n('Shiftlight Gear '+i); sl.push(r>0&&r<15000?r:null); }
   if(sl.some(x=>x)) s.shift=sl; else if(n('Shiftlight RPM')>0) s.shift=Array(8).fill(n('Shiftlight RPM'));
   if(n('Fan Ctrl Temp')>0) s.fan=[n('Fan Ctrl Temp'), n('Fan Ctrl Temp2')||n('Fan Ctrl Temp')+5, n('Fan Ctrl Hysteresis')||3];
@@ -719,7 +731,7 @@ function simParams(){
   SIMP=P; return P;
 }
 function simTuneSummary(){ const P=SIMP; if(TUNE && !TUNE.sim) return 'Generic V8: import your tune again to use its engine and gearbox settings'; if(!P.fromTune) return 'Generic V8 (import your tune to use its settings)';
-  const parts=[`rev limit ${P.revLimit}`, `${P.gears} gears`]; if(P.cyl) parts.unshift(`${P.cyl} cyl`);
+  const parts=[`rev limit ${P.revLimit}`, `${P.gears} gears${P.gearSrc==='TCU'?' (from TCU)':''}`]; if(P.cyl) parts.unshift(`${P.cyl} cyl`);
   const ng=Object.keys(P.gpo).length; if(ng) parts.push(`${ng} GPO rules`); if(P.warnSys.length) parts.push(`${P.warnSys.length} warning channels`);
   return 'From tune: '+parts.join(' · '); }
 // Which simulated signal a channel shows: exact MDash channels first, then by (tune) name.
@@ -2173,6 +2185,8 @@ function showBugReport(){
   try{ const sd=JSON.parse(localStorage.getItem('mdash2.dev')||'null'); if(sd&&sd.w){ if(sd.id==='custom') setCustomDevice(sd.w,sd.h,sd.d); else dev=sd; } }catch(e){}
   $('#devSel').value=dev.id||'p420';
   try{ const t=JSON.parse(localStorage.getItem('mecu.tune')||'null'); if(t&&t.map) applyTune(t); else updateTuneChip(); }catch(e){ updateTuneChip(); }
+  // Rebuild Run's engine/gearbox settings from the stored tune, so parser fixes apply without re-importing
+  if(TUNE) idbGet('tune.kv').then(o=>{ if(!o||!TUNE) return; TUNE_KV=new Map(o); TUNE.sim=parseTuneSim(TUNE_KV); localStorage.setItem('mecu.tune',JSON.stringify(TUNE)); simParams(); if(typeof simUI==='function') simUI(); }).catch(()=>{});
   const saved=localStorage.getItem('mdash2.autosave');
   let meta={}; try{ meta=JSON.parse(localStorage.getItem('mdash2.autosave.meta')||'{}'); }catch(e){}
   try{
