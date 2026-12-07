@@ -58,7 +58,10 @@ aside{background:var(--panel);overflow:auto;min-height:0}
 #stage{position:relative;overflow:hidden;background:
   radial-gradient(circle at 50% 40%,#1a1e27 0,#0d0f13 70%);display:flex;align-items:center;justify-content:center;min-width:0}
 #frame{position:relative;border-radius:14px;box-shadow:0 0 0 8px #050608,0 0 0 9px #2a2f3a,0 20px 60px rgba(0,0,0,.6);background:#000}
-#cv{display:block;border-radius:14px;user-select:none;touch-action:none}
+#cv{display:block;border-radius:0 0 14px 14px;user-select:none;touch-action:none}
+#mbar{display:flex;align-items:center;gap:.8em;padding:0 1em;background:#1b1b1b;color:#d8d8d8;border-radius:14px 14px 0 0;border-bottom:1px solid #2c2c2c;overflow:hidden;white-space:nowrap}
+#mbar .grow{flex:1}
+#mbar .mb{color:#9a9a9a}
 #cv .item{cursor:move}
 #stageInfo{position:absolute;left:12px;bottom:10px;color:var(--dim);font-size:12px;pointer-events:none}
 #alignbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px}
@@ -158,16 +161,16 @@ footer .grow{flex:1}
     <select id="newSel" title="Start a new layout from a template">
       <option value="">New from…</option>
     </select>
-    <button id="openBtn" title="Open a .mecu file (Ctrl+O)">Open</button>
-    <button id="saveBtn" class="primary" title="Download .mecu (Ctrl+S)">Save .mecu</button>
+    <button id="openBtn" title="Open an MDash 2 layout (.mdash) (Ctrl+O)">Open</button>
+    <button id="saveBtn" class="primary" title="Download .mdash for MDash 2 (Ctrl+S)">Save .mdash</button>
     <button id="tuneBtn">Import tune</button>
     <button id="apkBtn">Load MDash APK</button>
     <div class="sep"></div>
     <label><span class="hideNarrow">Name</span> <input type="text" id="themeName" title="Layout name"></label>
     <div class="sep"></div>
     <div class="seg" id="orientSeg">
-      <button data-o="LandscapeScreens" class="on">Landscape</button>
-      <button data-o="PortraitScreens">Portrait</button>
+      <button data-o="0" class="on">Landscape</button>
+      <button data-o="1">Portrait</button>
     </div>
     <select id="devSel" title="Screen size used for the preview"></select>
     <div class="grow"></div>
@@ -181,12 +184,12 @@ footer .grow{flex:1}
   <div id="main">
     <aside id="left">
       <div class="sec">
-        <h3>Screens <span class="grow"></span>
-          <button class="icon" id="scrAdd" title="Add empty screen">＋</button>
-          <button class="icon" id="scrDup" title="Duplicate screen">⧉</button>
+        <h3>Pages <span class="grow"></span>
+          <button class="icon" id="scrAdd" title="Add empty page">＋</button>
+          <button class="icon" id="scrDup" title="Duplicate page">⧉</button>
           <button class="icon" id="scrUp" title="Move up">↑</button>
           <button class="icon" id="scrDown" title="Move down">↓</button>
-          <button class="icon" id="scrDel" title="Delete screen">✕</button>
+          <button class="icon" id="scrDel" title="Delete page">✕</button>
         </h3>
         <div class="list" id="scrList"></div>
       </div>
@@ -207,7 +210,7 @@ footer .grow{flex:1}
       </div>
     </aside>
     <section id="stage">
-      <div id="frame"><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <div id="frame"><div id="mbar"><span class="mb">☰</span><span id="mbarName"></span><span class="grow"></span><span class="mb">⚙</span></div><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div id="alignbar"></div>
       <div id="stageInfo"></div>
       <div id="simBar">
@@ -236,7 +239,7 @@ footer .grow{flex:1}
 <div id="pop"><input type="text" id="popSearch" placeholder="Search channels… (name, number or unit)"><div class="opts" id="popOpts"></div></div>
 <div id="toast"></div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
-<input type="file" id="fileIn" accept=".mecu,.xml,text/xml" hidden>
+<input type="file" id="fileIn" accept=".mdash,.mecu" hidden>
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
 <input type="file" id="tuneIn" accept=".MaxxECU-save,.maxxecu-save,.xml" hidden>
 <input type="file" id="apkIn" accept=".apk,.json" hidden>
@@ -361,7 +364,7 @@ function importTuneFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ cons
 function zipIndex(buf){
   const dv=new DataView(buf); let e=buf.byteLength-22;
   while(e>=0 && dv.getUint32(e,true)!==0x06054b50) e--;
-  if(e<0) throw new Error('That file is not an APK.');
+  if(e<0) throw new Error('That file is not a zip archive (an .apk or .mdash).');
   const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const td=new TextDecoder(); const out={};
   for(let k=0;k<n && dv.getUint32(p,true)===0x02014b50;k++){
     const nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true);
@@ -446,101 +449,147 @@ async function importMdashFile(f){
     if(/\.json$/i.test(f.name)){ const rt=JSON.parse((await f.text()).replace(/^﻿/,'')); d={version:String(rt.Version||''), channels:rtChannels(rt), themes:DATA.themes}; }
     else d=await readMdashApk(await f.arrayBuffer());
     if(!d.channels.length) throw new Error('No channels found in '+f.name+'.');
-    setData(d); if(TUNE) applyTune(TUNE); fillNewSel(); updateApkBtn();
+    d.themes={};   // MDash 1 themes aren't used for MDash 2 layouts
+    setData(d); if(TUNE) applyTune(TUNE); updateApkBtn();
     try{ await idbSet('mdash', d); }catch(e){ console.warn('Could not keep MDash data in this browser', e); }
-    const nt=Object.keys(d.themes).length;
-    toast(`Loaded ${d.channels.length} channels${nt?` and ${nt} built-in themes`:''} from ${f.name}`);
-    if(!doc && nt) newFromTemplate(d.themes['Theme 1']?'Theme 1':Object.keys(d.themes)[0]);
-    else if(doc) renderAll();
+    toast(`Loaded ${d.channels.length} channels from ${f.name}`);
+    if(doc) renderAll();
     $('#modal').classList.remove('show');
   }catch(e){ console.error(e); toast(e.message||String(e)); }
 }
 function updateApkBtn(){ const b=$('#apkBtn'); if(!b) return;
-  if(hasMdashData()){ b.textContent='MDash data ✓'; b.title=`${DATA.channels.length} channels, ${Object.keys(DATA.themes).length} themes${DATA.version?` (MDash data version ${DATA.version})`:''}. Click to load a newer MDash APK.`; b.classList.add('on'); }
-  else { b.textContent='Load MDash APK'; b.title='Load your copy of the MDash Android app (.apk) to get the ECU channel list and built-in themes'; b.classList.remove('on'); } }
+  if(hasMdashData()){ b.textContent='MDash data ✓'; b.title=`${DATA.channels.length} channels${DATA.version?` (MDash data version ${DATA.version})`:''}. Click to load a newer MDash APK.`; b.classList.add('on'); }
+  else { b.textContent='Load MDash APK'; b.title='Load your copy of the MDash Android app (.apk) to get the ECU channel names and units'; b.classList.remove('on'); } }
 function showWelcome(){
   modal(`<h2>Welcome</h2>
-  <p>This editor builds dashboard layouts for <b>MDash</b>, the MaxxECU phone app. It doesn't ship any of MaxxECU's files, so it needs to read the channel list and built-in themes from <b>your own copy of the MDash app</b> (the Android <b>.apk</b> file).</p>
-  <p>Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
-  <p class="hint">No APK? You can still open a layout you exported from MDash (.mecu), but channels will show as numbers.</p>`,
-  [['Later',null],['Open a .mecu…',()=>{ $('#openBtn').click(); }],['Load MDash APK…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
+  <p>This editor builds dashboard layouts for <b>MDash 2</b>, the MaxxECU phone app, and saves them as <b>.mdash</b> files you import on the phone.</p>
+  <p>It doesn't ship any of MaxxECU's files, so channel names and units come from <b>your own copy of the MDash app</b> (the Android <b>.apk</b> file). Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
+  <p class="hint">No APK? You can still build layouts, but channels show as numbers.</p>`,
+  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load MDash APK…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
 }
 
-const TYPE_NAMES = {'-1':'Screen',0:'Board',1:'Item',2:'Label',3:'Switch',4:'Image',5:'Settings Button',6:'Launcher Button',
-  7:'Circular Gauge',8:'Linear Gauge',9:'Analog Clock',10:'Graph',11:'State Image',12:'State Image Button'};
-const OPS = [['0','='],['1','≠'],['2','>'],['3','<'],['4','≤'],['5','≥']];
-const ABC = [['-1','Off'],['0','Off'],['1','A'],['2','A or B'],['3','A and B'],['4','A or B or C'],['5','A and B and C']];
+/* ====================================================================
+   MDash 2 widgets
+   A layout is MDash 2's own export: pages (layouts.json) holding widgets with a $type, a numeric Type,
+   a channel (DataIndex), a position and size in dp, and settings for that widget type.
+   ==================================================================== */
+const OPS_IND=[[0,'='],[1,'≠'],[2,'>'],[3,'<'],[4,'≥'],[5,'≤']];        // indicator: value op threshold
+const OPS_WARN=[[0,'>'],[1,'<'],[2,'='],[3,'≥'],[4,'≤'],[5,'≠']];       // warning light (a different order)
+const LOGIC=[[0,'A only'],[1,'A and B'],[2,'A and B and C'],[3,'A or B'],[4,'A or B or C']];
+const SCALES=[[1,'×1'],[10,'×10'],[100,'×100'],[1000,'×1000']];
 const DEVICES = [
+  {id:'p420', name:'Phone 20:9 — 2400×1080 @2.625x', w:2400, h:1080, d:2.625},
   {id:'p20', name:'Phone 20:9 — 2400×1080 @3x', w:2400, h:1080, d:3},
   {id:'p195', name:'Phone 19.5:9 — 2340×1080 @2.625x', w:2340, h:1080, d:2.625},
   {id:'p16', name:'Phone 16:9 — 1920×1080 @3x', w:1920, h:1080, d:3},
   {id:'t10', name:'Tablet 10" — 1920×1200 @1.5x', w:1920, h:1200, d:1.5},
   {id:'t8', name:'Tablet 8" — 1920×1200 @2x', w:1920, h:1200, d:2},
   {id:'hu', name:'Head unit 7" — 1024×600 @1x', w:1024, h:600, d:1},
-  {id:'custom', name:'Custom…', w:2400, h:1080, d:3},
+  {id:'custom', name:'Custom…', w:2400, h:1080, d:2.625},
 ];
-const IMG_PREFIX = 'local:content://com.android.externalstorage.documents/document/home%3Amecu-editor%2F';
+const BAR_DP = 35.81;   // MDash's title bar: pages get the screen minus this height
+
+// The widget types MDash 2 has, with what a new one starts with. `ch` is the starting channel (-1 = none).
+const WT = {};
+function wt(cls, type, name, w, h, settings, opts={}){ WT[cls]=Object.assign({cls, type, name, w, h, settings}, opts); }
+const zonesOf = () => [];
+wt('TextWidget', 0, 'Text', 140, 90, ()=>({'$type':'TextSettings', Unit:'', Format:null, ShowMinMax:false, Style:null}), {ch:61});
+wt('AnalogGaugeWidget', 3, 'Analog gauge', 220, 220, ()=>({'$type':'AnalogGaugeSettings', CustomLabel:'', Unit:'', Format:null, MajorSteps:8, MinorSteps:4, Zones:zonesOf(), DisplayedMax:8000, DisplayedMin:0, Scale:1000,
+  ShowTickLabels:true, ShowMajorTicks:true, ShowMinorTicks:true, ShowArc:true, GhostNeedle:0, ShowTargetNeedle:false, TargetDataIndex:-1, TargetLabel:'', ArcColorHex:'', NeedleColorHex:'',
+  ShowInnerValue:false, InnerDataIndex:-1, InnerLabel:'', Style:null, StartAngle:135, EndAngle:405, BackgroundImagePath:'', NeedleImagePath:'', HubImagePath:'', ShowValueText:true}), {ch:61, round:true});
+wt('HalfGaugeWidget', 11, 'Half gauge', 190, 150, ()=>({'$type':'HalfGaugeSettings', Unit:'', Format:null, MajorSteps:6, MinorSteps:3, Zones:zonesOf(), DisplayedMax:8000, DisplayedMin:0, Scale:1,
+  ShowTickLabels:true, ShowMajorTicks:true, ShowMinorTicks:true, ShowArc:true, ShowValueText:true, Style:null, StartAngle:150, EndAngle:390}), {ch:61});
+wt('SmallGaugeWidget', 10, 'Small gauge', 130, 130, ()=>({'$type':'SmallGaugeSettings', Unit:'', Format:null, MajorSteps:4, MinorSteps:1, Zones:zonesOf(), DisplayedMax:120, DisplayedMin:0, Scale:1,
+  ShowTickLabels:true, ShowMajorTicks:true, ShowMinorTicks:true, ShowArc:true, ShowValueText:false, Style:null, StartAngle:195, EndAngle:345}), {ch:18, round:true});
+wt('MultiGaugeWidget', 18, 'Twin gauge', 200, 200, ()=>({'$type':'MultiGaugeSettings', Style:null, Segments:[
+    {DataIndex:18, Label:'Coolant', Unit:'', DisplayedMin:0, DisplayedMax:120, MajorSteps:4, MinorSteps:4, ZoneMode:0, Zones:[], Reverse:false},
+    {DataIndex:805, Label:'Oil', Unit:'', DisplayedMin:0, DisplayedMax:150, MajorSteps:4, MinorSteps:4, ZoneMode:0, Zones:[], Reverse:false}],
+  ShowTickLabels:true, ShowMajorTicks:true, ShowMinorTicks:true, ShowArc:true, ShowValueText:true}), {ch:-1, round:true, label:'Temps'});
+wt('HorizontalBarWidget', 4, 'Bar', 140, 110, ()=>({'$type':'HorizontalBarSettings', DisplayedMin:0, DisplayedMax:120, Label:'', Unit:'', Format:null, Zones:zonesOf(), ZoneBlend:0, IsVertical:false, FillWidget:false, Style:null}), {ch:18});
+wt('DeviationBarWidget', 6, 'Deviation bar', 180, 110, ()=>({'$type':'DeviationBarSettings', Style:null, Unit:'', TargetDataIndex:81, TargetLabel:'', DeviationRange:0.2, ShowPercent:false, IsVertical:false}), {ch:5});
+// …Argb colours are unsigned 32-bit numbers: MDash rejects the whole file if one is negative.
+wt('LiquidGaugeWidget', 15, 'Liquid gauge', 140, 140, ()=>({'$type':'LiquidGaugeSettings', Unit:'', DisplayedMax:100, DisplayedMin:0, DisplayMode:0, LiquidColorArgb:-13668414>>>0, BowlColorArgb:-15591908>>>0,
+  EnableWarningColors:false, WarnAtPercent:80, DangerAtPercent:95, WarnColorArgb:-2056160>>>0, DangerColorArgb:-2080704>>>0}), {ch:-1, round:true, label:'Fuel'});
+wt('ShiftLightWidget', 5, 'Shift light', 300, 70, ()=>({'$type':'ShiftLightSettings', Style:null, Zone1:{StartRpm:4000, LedCount:5, ColorHex:'#FF3DB85A'}, Zone2:{StartRpm:6000, LedCount:4, ColorHex:'#FFE0A020'},
+  Zone3:{StartRpm:7000, LedCount:3, ColorHex:'#FFE04040'}, MaxRpm:8000, IsVertical:false, Reversed:false, Symmetrical:false, ShowValue:true}), {ch:61, label:'Shift'});
+wt('WarningLightWidget', 8, 'Warning light', 120, 110, ()=>({'$type':'WarningLightSettings', Style:null, Logic:0, OperatorA:1, ThresholdA:150, DataIndexB:-1, LabelB:'', OperatorB:0, ThresholdB:0, DataIndexC:-1, LabelC:'', OperatorC:0, ThresholdC:0,
+  LowColorHex:'#FF2E86FF', NormalColorHex:'#FF1B3A1F', WarningColorHex:'#FFE04040', LowText:'', WarningText:'WARN', UseLowStateA:false, UseLowStateB:false, UseLowStateC:false, OnDelaySec:0, OffDelaySec:0, FlashOnWarning:false, FlashOnNormal:false, FlashHz:2}), {ch:804});
+wt('IndicatorWidget', 7, 'Indicator', 110, 110, ()=>({'$type':'IndicatorSettings', Style:null, Threshold:100, Operator:4, PassiveColorHex:'#FF444444', ActiveColorHex:'#FFE04040', SymbolPath:'M 0,-36 L 31,18 L -31,18 Z', IconName:'', ShowValue:true}), {ch:18});
+wt('ValueMapperWidget', 14, 'Value → text', 120, 120, ()=>({'$type':'ValueMapperSettings', Style:null, Mappings:[{From:-1,To:-1,Text:'R'},{From:0,To:0,Text:'N'},{From:1,To:1,Text:'1'},{From:2,To:2,Text:'2'},{From:3,To:3,Text:'3'},{From:4,To:4,Text:'4'},{From:5,To:5,Text:'5'},{From:6,To:6,Text:'6'}], FallbackText:'—'}), {ch:90, label:'Gear'});
+wt('MultiValueWidget', 17, 'Value table', 170, 150, ()=>({'$type':'MultiValueSettings', Style:null, Unit:'', Title:'Temps', Rows:[{DataIndex:18, Label:'Coolant'},{DataIndex:805, Label:'Oil'},{DataIndex:17, Label:'Intake'}],
+  Columns:1, ShowMinMax:true, HighlightHighest:false, UseWarning:false, WarnAbove:900}), {ch:-1, label:'Temps'});
+wt('SwitchWidget', 1, 'Switch', 140, 110, ()=>({'$type':'SwitchSettings', Style:null, OnLabel:'ON', OffLabel:'OFF', SwitchName:'Switch 1', SwitchIndex:0, OnColorHex:'#FFFF5959', OffColorHex:'#FF777777',
+  AllowSend:true, UseIcon:false, ButtonOnly:false, UseRotary:false, AutoOffMs:0, Momentary:false}), {ch:-1, label:'Switch'});
+wt('ClockWidget', 16, 'Clock', 140, 140, ()=>({'$type':'ClockSettings', /* no Style: it can't be null here */ ShowSeconds:true, ShowNumbers:true, ShowDigitalTime:true, Use24Hour:true}), {ch:-1, round:true, label:'Clock'});
+wt('ScatterPlotWidget', 9, 'Scatter plot', 160, 160, ()=>({'$type':'ScatterPlotSettings', Style:null, DataIndexX:20, LabelX:'', MaxRangeX:2, MaxRangeY:2, MaxHistory:300, UseColorChannel:false, DataIndexColor:-1}), {ch:61, round:true});
+wt('GpsTrackWidget', 12, 'GPS track', 160, 160, ()=>({'$type':'GpsTrackSettings', MaxHistory:5000, TrackLineWidth:2, UseAndroidGps:false}), {ch:-1, label:'GPS'});
+wt('ImageWidget', 19, 'Image', 140, 140, ()=>({'$type':'ImageSettings', ImagePath:'', Fit:0, Opacity:1}), {ch:-1, label:'Image'});
+wt('CustomWidget', 13, 'Custom widget', 140, 140, ()=>({'$type':'CustomSettings', WidgetName:'Custom Widget', DesignWidth:200, DesignHeight:200, AlwaysHideLabel:false, AlwaysHideBackground:false, Components:[]}), {ch:-1, noAdd:true});
+const WT_BY_NUM = {}; for(const k in WT) WT_BY_NUM[WT[k].type]=WT[k];
+function wtOf(el){ return WT[el && el['$type']] || WT_BY_NUM[el && el.Type] || {cls:el&&el['$type'], name:(el&&el['$type'])||'Widget', settings:()=>({})}; }
+const SDEF = {}; for(const k in WT) SDEF[k]=WT[k].settings();
 
 /* ====================================================================
    State
    ==================================================================== */
-let doc = null;            // XMLDocument of the theme
-let orient = 'LandscapeScreens';
-let scrIdx = 0;
-let sel = [];              // indices of selected items in current screen
+let doc = null;            // {name, pages, widgets, themes, meta, images:{path:dataURL}}
+let orient = 0;            // 0 landscape, 1 portrait (MDash's Orientation)
+let scrIdx = 0;            // page index within the orientation
+let sel = [];              // indices of selected widgets on the current page
 let dev = Object.assign({}, DEVICES[0]);
 let preview = 0.65;
 let snapOn = true;
-let previewState = {};     // item index -> state number to preview
 let clipboard = [];
 const undoStack = [], redoStack = [];
-const imgCache = new Map();
-let view = {k:1};          // canvas scale (css px per device px)
+let view = {k:1};          // canvas scale (css px per dp)
 
 const $ = (q, r=document) => r.querySelector(q);
 const SVGNS = 'http://www.w3.org/2000/svg';
 function S(tag, attrs, text){ const e=document.createElementNS(SVGNS, tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v!=null&&v!==false) e.setAttribute(k, v); } if(text!=null) e.textContent=text; return e; }
 function H(tag, attrs, ...kids){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ const v=attrs[k]; if(v==null||v===false) continue; if(k.startsWith('on')) e.addEventListener(k.slice(2), v); else if(k==='class') e.className=v; else if(k==='html') e.innerHTML=v; else if(k in e && k!=='list' && k!=='type') e[k]=v; else e.setAttribute(k, v); } for(const k of kids.flat()) if(k!=null&&k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k))); return e; }
 
-/* ====================================================================
-   XML helpers
-   ==================================================================== */
-const A = (el,k) => el.getAttribute(k);
-const has = (el,k) => el.hasAttribute(k);
-function elems(parent, tag){ return parent ? [...parent.children].filter(e=>!tag||e.tagName===tag) : []; }
-function rootEl(){ return doc.documentElement; }
-function section(name){ return elems(rootEl()).find(e=>e.tagName===name) || rootEl().getElementsByTagName(name)[0]; }
-function screens(o=orient){ return elems(section(o), 'DashoScreen'); }
-function curScreen(){ return screens()[scrIdx]; }
-function items(scr=curScreen()){ return elems(scr, 'DashoItem'); }
-function typeOf(el){ return +A(el,'DashoType'); }
-function typeDefs(){ return elems(section('ItemTypes'), 'DashoType'); }
-function typeName(el){
-  const ct=A(el,'CustomType'); const def=typeDefs().find(d=>A(d,'GUID')===ct);
-  if (def && A(def,'Name')) return A(def,'Name');
-  return TYPE_NAMES[typeOf(el)] || ('Type '+typeOf(el));
+/* ---------- document access ---------- */
+function pages(o=orient){ return doc ? doc.pages.filter(p=>((p.Orientation|0)===o)) : []; }
+function curScreen(){ return pages()[scrIdx]; }
+function items(p=curScreen()){ return p ? (p.Widgets||(p.Widgets=[])) : []; }
+function typeName(el){ return wtOf(el).name; }
+function gp(o, path){ for(const k of path.split('.')){ if(o==null) return undefined; o=o[k]; } return o; }
+function sp(o, path, v){ const ks=path.split('.'); for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null || typeof o[ks[i]]!=='object') o[ks[i]]={}; o=o[ks[i]]; } o[ks[ks.length-1]]=v; }
+// a setting, falling back to MDash's default when the file leaves it out
+function sv(el, key){ const s=el.Settings||{}; if(s[key]!==undefined && s[key]!==null) return s[key]; const d=SDEF[wtOf(el).cls]; return d?d[key]:undefined; }
+function scrSize(o=orient){ const big=Math.max(dev.w,dev.h)/dev.d, sm=Math.min(dev.w,dev.h)/dev.d; return o===0?{w:big,h:sm-BAR_DP}:{w:sm,h:big-BAR_DP}; }
+function itemRect(el){ const p=el.Position||{}, s=el.Size||{}; return {x:+p.X||0, y:+p.Y||0, w:(+s.Width>0?+s.Width:100), h:(+s.Height>0?+s.Height:100)}; }
+function fmt(n){ if(!isFinite(n)) return '0'; return String(Math.round(n*100)/100); }
+const r2 = n => Math.round(n*100)/100;
+function setRect(el, x, y, w, h){ if(!el.Position) el.Position={X:0,Y:0}; if(!el.Size) el.Size={Width:100,Height:100};
+  if(x!=null) el.Position.X=r2(x); if(y!=null) el.Position.Y=r2(y); if(w!=null) el.Size.Width=r2(w); if(h!=null) el.Size.Height=r2(h); }
+function uuid(){ return (crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);})); }
+function newWidget(cls, o=orient){
+  const t=WT[cls], ch=t.ch, c=CH.get(ch);
+  return {'$type':cls, SchemaVersion:1, IsSemetrical:false, Id:uuid(), Type:t.type, Min:c?c.min:0, Max:c?c.max:100, DataIndex:ch, Value:0, ValueText:'',
+    DisplayIndex:0, Orientation:o, Position:{X:0,Y:0}, Size:{Width:t.w,Height:t.h}, Label:ch>=0?chName(ch):(t.label||t.name), Settings:t.settings(),
+    ShowBackground:true, ShowLabel:true, ShadowEnabled:false, ShadowAngle:90, ShadowDistance:4, ShadowSpread:10, ShadowColorHex:'#99000000', ShowAsBoost:false, BoostUnit:0, IsLocked:false, CustomLabel:(ch>=0&&t.label)||''};
 }
+function newPage(name, o){ return {Name:name, Widgets:[], Orientation:o, BackgroundImagePath:'', IsStartupPage:false, AutoSwitchRules:[], IsWatchPage:false}; }
 
-/* ---------- lengths ---------- */
-const LEN_RE=/^\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(p|d|%w|%h|%)?\s*$/;
-function parseLen(str){ if(str==null||str==='') return null; if(str==='MainValue') return {main:true}; const m=LEN_RE.exec(str); return m?{v:parseFloat(m[1]),u:m[2]||'p'}:null; }
-function u2px(v,u,pw,ph,ax){ switch(u){case 'p':return v;case 'd':return v*dev.d;case '%w':return v*pw/100;case '%h':return v*ph/100;case '%':return v*(ax==='y'?ph:pw)/100;} return v; }
-function px2u(px,u,pw,ph,ax){ switch(u){case 'p':return px;case 'd':return px/dev.d;case '%w':return px*100/pw;case '%h':return px*100/ph;case '%':return px*100/(ax==='y'?ph:pw);} return px; }
-function L(str,pw,ph,ax='x'){ const l=parseLen(str); if(!l||l.main) return NaN; return u2px(l.v,l.u,pw,ph,ax); }
-function fmt(n){ if(!isFinite(n)) return '0'; return String(Math.round(n*100000)/100000); }
-function setLenPx(el,k,px,pw,ph,ax){ const l=parseLen(A(el,k)); const u=(!l||l.main)?'d':l.u; el.setAttribute(k, fmt(px2u(px,u,pw,ph,ax))+u); }
-const axisOf = k => /(Y|H|Vertical|Height)$/.test(k) ? 'y' : 'x';
-
-/* ---------- colours (signed 32-bit ARGB) ---------- */
-function argb(v){ v=(parseInt(v,10)||0)|0; return {a:(v>>>24)&255,r:(v>>>16)&255,g:(v>>>8)&255,b:v&255}; }
-function css(v){ if(v==null||v==='') return null; const c=argb(v); if(!c.a) return null; return `rgba(${c.r},${c.g},${c.b},${+(c.a/255).toFixed(3)})`; }
-function packColor(a,r,g,b){ return ((a<<24)|(r<<16)|(g<<8)|b)|0; }
-const hex2 = n => n.toString(16).padStart(2,'0');
+/* ---------- colours ---------- */
+// MDash 2 writes colours three ways: "#AARRGGBB" strings (…Hex), signed ARGB ints (…Argb), and "#RRGGBBAA" (gauge zones).
+const hx2 = n => n.toString(16).padStart(2,'0').toUpperCase();
+function parseHexARGB(h){ h=String(h||'').replace('#',''); if(h.length===6) h='FF'+h; if(h.length!==8) return null; const n=i=>parseInt(h.slice(i,i+2),16); return {a:n(0),r:n(2),g:n(4),b:n(6)}; }
+function parseHexRGBA(h){ h=String(h||'').replace('#',''); if(h.length===6) h+='FF'; if(h.length!==8) return null; const n=i=>parseInt(h.slice(i,i+2),16); return {r:n(0),g:n(2),b:n(4),a:n(6)}; }
+function parseInt32(v){ v=(+v||0)|0; return {a:(v>>>24)&255,r:(v>>>16)&255,g:(v>>>8)&255,b:v&255}; }
+const COLOR_FMT = {
+  hex:{parse:parseHexARGB, write:c=>'#'+hx2(c.a)+hx2(c.r)+hx2(c.g)+hx2(c.b)},
+  rgba:{parse:parseHexRGBA, write:c=>'#'+hx2(c.r)+hx2(c.g)+hx2(c.b)+hx2(c.a)},
+  argb:{parse:parseInt32, write:c=>((c.a<<24)|(c.r<<16)|(c.g<<8)|c.b)>>>0},   // unsigned
+};
+function cssOf(c){ return c&&c.a ? `rgba(${c.r},${c.g},${c.b},${+(c.a/255).toFixed(3)})` : null; }
+const hexCss = h => cssOf(parseHexARGB(h)), rgbaCss = h => cssOf(parseHexRGBA(h)), intCss = v => cssOf(parseInt32(v));
 
 /* ---------- images ---------- */
-function imagesEl(){ let e=section('Images'); if(!e){ e=doc.createElement('Images'); rootEl().insertBefore(e, rootEl().firstChild); } return e; }
-function rebuildImgCache(){ imgCache.clear(); for(const im of elems(imagesEl(),'Image')){ const d=A(im,'Data')||''; const mime=d.startsWith('/9j/')?'image/jpeg':d.startsWith('PHN2')||d.startsWith('PD94')?'image/svg+xml':'image/png'; imgCache.set(A(im,'Url'), `data:${mime};base64,${d}`); } }
-function imgLabel(url){ if(!url) return '— none —'; if(url.startsWith('res:')) return 'MDash built-in ('+url.slice(4)+')'; const m=/%2F([^%]+)$/.exec(url)||/%3A([^%]+)$/.exec(url); return m?decodeURIComponent(m[1]):url; }
+// Images live in the .mdash zip as images/<name>; widgets and pages point at that path.
+function imgLabel(p){ if(!p) return '— none —'; return String(p).split(/[\\/]/).pop(); }
+function imgUrl(p){ return p && doc && doc.images ? doc.images[p] || doc.images['images/'+imgLabel(p)] : null; }
 
 /* ====================================================================
    Sample values (for the preview)
@@ -721,14 +770,6 @@ function simLoop(){
   if(document.hidden) return;
   simRedraw(); simReadout();
 }
-function isDynamic(el){ const t=typeOf(el); if(t===3||t===7||t===8||t===9||t===11||t===12) return true;
-  const c=A(el,'SelectedVehicleParamater'); if(c!=null && c!=='' && +c>=0) return true; return elems(el,'DashoItem').some(isDynamic); }
-function simRedraw(){
-  if(drag || !doc) return; const layer=$('#items'); if(!layer) return;
-  const {w,h}=scrSize(); const its=items();
-  its.forEach((el,i)=>{ if(!isDynamic(el)) return; const old=layer.querySelector(`[data-i="${i}"]`); if(!old) return;
-    const d=S('defs'); const ng=drawItem(el,w,h,d,i); ng.prepend(d); old.replaceWith(ng); });
-}
 function simReadout(){ const r=$('#simRead'); if(!r) return; const s=SIM.s;
   const g=s.gear===0?'N':s.gear; const st={off:SIM.key?'Key on':'Off',cranking:'Cranking…',running:'Running'}[SIM.mode];
   r.textContent=`${st} · ${Math.round(s.rpm)} rpm · ${Math.round(s.speed)} km/h · gear ${g} · CLT ${s.clt.toFixed(0)}°C · oil ${(s.oilP/100).toFixed(1)} bar`; }
@@ -758,237 +799,335 @@ function simStart(){
 }
 
 /* ====================================================================
-   Rendering
+   Rendering: each widget drawn the way MDash 2 draws it (an approximation), in dp
    ==================================================================== */
-function scrSize(){ const big=Math.max(dev.w,dev.h), sm=Math.min(dev.w,dev.h); return orient==='LandscapeScreens'?{w:big,h:sm}:{w:sm,h:big}; }
-function itemRect(el,pw,ph){
-  const w=L(A(el,'SizeW'),pw,ph,'x'), h=L(A(el,'SizeH'),pw,ph,'y');
-  const x=L(A(el,'PositionX'),pw,ph,'x'), y=L(A(el,'PositionY'),pw,ph,'y');
-  return {x:isFinite(x)?x:0, y:isFinite(y)?y:0, w:isFinite(w)&&w>0?w:100, h:isFinite(h)&&h>0?h:100};
+const TH={page:'#141414', card:'#1f1f1f', edge:'#343434', accent:'#e8591a', green:'#3db85a', txt:'#ececec', dim:'#a0a0a0', dim2:'#6c6c6c', face:'#242424', ring:'#3c3c3c', track:'#2b2b2b'};
+const FONT='Roboto,"Segoe UI",system-ui,sans-serif';
+function T(g, x, y, text, size, color, anchor='start', weight){ if(text==null||text==='') return; g.append(S('text',{x, y, 'font-size':Math.max(1,size).toFixed(2), fill:color||TH.txt, 'text-anchor':anchor, 'dominant-baseline':'central', 'font-family':FONT, 'font-weight':weight||null}, String(text))); }
+const textW = (text, size) => String(text).length*size*0.56;
+function fit(text, maxW, size){ return Math.max(3, Math.min(size, maxW/Math.max(1,String(text).length*0.56))); }
+function TF(g, x, y, text, size, maxW, color, anchor, weight){ T(g, x, y, text, fit(text, maxW, size), color, anchor, weight); }
+function card(g, el, w, h, accent){
+  if(el.ShowBackground===false) return;
+  g.append(S('rect',{x:0.75, y:0.75, width:Math.max(0,w-1.5), height:Math.max(0,h-1.5), rx:6, fill:TH.card, stroke:TH.edge, 'stroke-width':1.5}));
+  if(accent) g.append(S('path',{d:`M5,1.6 H${w-5}`, stroke:accent, 'stroke-width':3, 'stroke-linecap':'round'}));
 }
-let clipSeq=0;
-function drawBox(g, el, w, h, defs, isScreen){
-  const rx=Math.max(0,Math.min(w/2, L(A(el,'RoundedRoundHorizontal'),w,h,'x')||0));
-  const ry=Math.max(0,Math.min(h/2, L(A(el,'RoundedRoundVertical'),w,h,'y')||0));
-  const fill=css(A(el,'BackgroundColor'));
-  if(fill) g.append(S('rect',{x:0,y:0,width:w,height:h,rx,ry,fill}));
-  const url=A(el,'Url');
-  if(url) drawImage(g, url, 0,0,w,h, defs, rx, ry, isScreen?'none':'xMidYMid meet');
-  const bw=L(A(el,'BorderBorderWidth'),w,h,'x')||0; const bc=css(A(el,'BorderBorderColor'));
-  if(bw>0 && bc && !isScreen) g.append(S('rect',{x:bw/2,y:bw/2,width:Math.max(0,w-bw),height:Math.max(0,h-bw),rx:Math.max(0,rx-bw/2),ry:Math.max(0,ry-bw/2),fill:'none',stroke:bc,'stroke-width':bw}));
-}
-function drawImage(g, url, x,y,w,h, defs, rx=0, ry=0, par='xMidYMid meet'){
-  if(!url) return;
-  if(url.startsWith('res:') || !imgCache.has(url)){
-    const ph=S('g',{opacity:.55});
-    ph.append(S('rect',{x,y,width:w,height:h,rx,ry,fill:'rgba(120,130,150,.12)',stroke:'rgba(160,170,190,.6)','stroke-dasharray':'6 4','stroke-width':Math.max(1,Math.min(w,h)/80)}));
-    const t=url.startsWith('res:')?'MDash image':'missing image';
-    fitText(ph,t,x,y,w,h,'#aab',Math.min(h*0.3,40));
-    g.append(ph); return;
-  }
-  let clip=null;
-  if(rx>0||ry>0){ clip='c'+(++clipSeq); const cp=S('clipPath',{id:clip}); cp.append(S('rect',{x,y,width:w,height:h,rx,ry})); defs.append(cp); }
-  g.append(S('image',{href:imgCache.get(url),x,y,width:w,height:h,preserveAspectRatio:par,'clip-path':clip?`url(#${clip})`:null}));
-}
-function fitText(g, text, x,y,w,h, color, maxFs, anchor='middle'){
-  if(text==null||text==='') return;
-  text=String(text);
-  const fs=Math.max(1, Math.min(h*0.86, w/(Math.max(1,text.length)*0.58), maxFs||1e9));
-  const tx = anchor==='start'?x:anchor==='end'?x+w:x+w/2;
-  g.append(S('text',{x:tx,y:y+h/2,'font-size':fs.toFixed(2),fill:color||'#fff','text-anchor':anchor,'dominant-baseline':'central','font-family':'Roboto,system-ui,sans-serif'},text));
-}
-function drawSubLabel(g, el, P, w, h, text){
-  if(A(el,P+'LabelVisible')!=='True') return;
-  const x=L(A(el,P+'LabelX'),w,h,'x')||0, y=L(A(el,P+'LabelY'),w,h,'y')||0;
-  const bw=L(A(el,P+'LabelW'),w,h,'x')||w, bh=L(A(el,P+'LabelH'),w,h,'y')||h;
-  const gg=S('g'); const ang=+A(el,P+'LabelAngle')||0; if(ang) gg.setAttribute('transform',`rotate(${ang},${x+bw/2},${y+bh/2})`);
-  const bg=css(A(el,P+'LabelBackgroundColor')); if(bg) gg.append(S('rect',{x,y,width:bw,height:bh,fill:bg}));
-  const maxFs=L(A(el,P+'LabelMaxFontSize'),w,h,'y');
-  const tc=css(A(el,P+'LabelTextColor'))||'transparent';
-  const shc=css(A(el,P+'LabelTextShadowColor')); const shr=L(A(el,P+'LabelTextShadowRadius'),w,h,'x')||0;
-  if(shc && shr>0) gg.setAttribute('style',`filter:drop-shadow(${(L(A(el,P+'LabelTextShadowDx'),w,h)||0)}px ${(L(A(el,P+'LabelTextShadowDy'),w,h)||0)}px ${shr}px ${shc})`);
-  fitText(gg, text, x,y,bw,bh, tc, isFinite(maxFs)?maxFs:1e9);
-  g.append(gg);
-}
+function polar(cx, cy, r, deg){ const a=deg*Math.PI/180; return [cx+Math.cos(a)*r, cy+Math.sin(a)*r]; }
+function arcPath(cx, cy, r, a0, a1){ if(Math.abs(a1-a0)>=359.9) a1=a0+(a1>a0?359.9:-359.9); const [x0,y0]=polar(cx,cy,r,a0), [x1,y1]=polar(cx,cy,r,a1); return `M${x0},${y0} A${r},${r} 0 ${Math.abs(a1-a0)>180?1:0},${a1>a0?1:0} ${x1},${y1}`; }
+const niceNum = v => { const r=Math.round(v*10)/10; return String(Math.abs(r)<1e-9?0:r); };
+const clamp01 = t => Math.max(0, Math.min(1, isFinite(t)?t:0));
 
-/* ---------- gauges ---------- */
-const GS_MAP = {PointsCount:'Count', SubPointsCount:'Count', LabelsCount:'Count'};
-function gv(el, prefix, key){
-  let v=A(el, prefix+key);
-  if(v==null || v==='MainValue'){
-    const gk = key==='SubPointsCount'?'SubCount':(GS_MAP[key]||key);
-    v=A(el,'GaugeSettings'+gk);
-  }
-  return v;
+/* ---------- values ---------- */
+function chRange(i){ const c=CH.get(+i); if(!c) return [0,100]; let mn=c.min, mx=c.max; if(!(mx>mn) || mx-mn>60000){ mn=0; mx=100; } return [mn,mx]; }
+// The value a widget shows: live from the simulator, or the Preview slider across its scale.
+function wv(idx, mn, mx){ const s=simValue(idx); if(s!==undefined) return s; if(mn==null||!(mx>mn)) [mn,mx]=chRange(idx); return mn+(mx-mn)*preview; }
+function valText(idx, v, format){
+  const ch=CH.get(+idx);
+  if(ch && ch.lut && !/^bitfields/.test(ch.lut)){ const t=lutText(ch.lut, v/(ch.scale||1)); if(t!=null) return t; }
+  if(format) return csFormat(v, format);
+  return v.toFixed(decimalsFor(ch));
 }
-function gnum(el,prefix,key,def=0){ const v=parseFloat(gv(el,prefix,key)); return isFinite(v)?v:def; }
-function glen(el,prefix,key,w,h,def=0){ const v=L(gv(el,prefix,key),w,h,axisOf(key)); return isFinite(v)?v:def; }
-function prefixes(el, base, max=5){ const out=[]; if(has(el,base+'Visible')) out.push(base); for(let n=1;n<=max;n++) if(has(el,base+n+'Visible')) out.push(base+n); return out; }
-function frameFor(el, P, w, h, linear){
-  const cx=glen(el,P,'CenterX',w,h,w/2), cy=glen(el,P,'CenterY',w,h,h/2);
-  if(!linear){
-    const st=gnum(el,P,'StartAngle',135), rg=gnum(el,P,'CircularRange',270);
-    return {linear:false, cx, cy, st, rg,
-      pt:(t,r)=>{ const a=(st+rg*t)*Math.PI/180; return [cx+Math.cos(a)*r, cy+Math.sin(a)*r]; },
-      tan:(t)=>{ const a=(st+rg*t)*Math.PI/180; return [-Math.sin(a), Math.cos(a)]; }};
+const unitOf = (el, u) => (u!=null && u!=='') ? u : chUnit(el.DataIndex);
+// MDash shows CustomLabel if set, otherwise the channel's own name (it refills Label from the channel).
+const autoLabel = el => el.DataIndex>=0 ? chName(el.DataIndex) : (el.Label||'');
+const labelOf = el => el.CustomLabel || autoLabel(el);
+const showLabel = el => el.ShowLabel!==false;
+
+/* ---------- dials (analog, small, half, twin) ---------- */
+function drawScale(g, o){
+  const {cx, cy, R}=o, span=o.end-o.start, frac=v=>(v-o.min)/((o.max-o.min)||1);
+  if(o.arc) g.append(S('path',{d:arcPath(cx,cy,R*0.9,o.start,o.end), fill:'none', stroke:o.arcColor||'#171717', 'stroke-width':R*0.11}));
+  for(const z of o.zones||[]){ const t0=clamp01(frac(+z.From)), t1=clamp01(frac(+z.To)), col=rgbaCss(z.Color);
+    if(col && t1>t0) g.append(S('path',{d:arcPath(cx,cy,R*0.9,o.start+span*t0,o.start+span*t1), fill:'none', stroke:col, 'stroke-width':R*0.09})); }
+  const n=Math.max(1, Math.round(o.major)||1), m=Math.max(0, Math.round(o.minor)||0);
+  for(let i=0;i<=n;i++){
+    const a=o.start+span*i/n;
+    if(o.majorTicks){ const [x0,y0]=polar(cx,cy,R*0.8,a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:'#f2f2f2','stroke-width':R*0.022})); }
+    if(o.labels){ const [x,y]=polar(cx,cy,R*(o.labelR||0.66),a); T(g, x, y, niceNum((o.min+(o.max-o.min)*i/n)/(o.scale||1)), R*(o.labelSize||0.115), '#e0e0e0', 'middle'); }
+    if(i<n && o.minorTicks) for(let j=1;j<=m;j++){ const b=a+span/n*j/(m+1); const [x0,y0]=polar(cx,cy,R*0.88,b), [x1,y1]=polar(cx,cy,R*0.95,b); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:'#8c8c8c','stroke-width':R*0.012})); }
   }
-  const len=glen(el,P,'LinearRange',w,h,w*0.8); const x0=cx-len/2;
-  return {linear:true, cx, cy, len, x0,
-    pt:(t,r)=>[x0+len*t, cy-r], tan:()=>[1,0]};
 }
-function quad(f,t,r1,r2,w1,w2){
-  const [ax,ay]=f.pt(t,r1), [bx,by]=f.pt(t,r2), [tx,ty]=f.tan(t);
-  return `${ax+tx*w1/2},${ay+ty*w1/2} ${bx+tx*w2/2},${by+ty*w2/2} ${bx-tx*w2/2},${by-ty*w2/2} ${ax-tx*w1/2},${ay-ty*w1/2}`;
+function needle(g, cx, cy, R, deg, color, len=0.62){
+  const [x1,y1]=polar(cx,cy,R*len,deg), [xt,yt]=polar(cx,cy,R*(len+0.05),deg);
+  g.append(S('line',{x1:cx, y1:cy, x2:x1, y2:y1, stroke:color, 'stroke-width':R*0.028, 'stroke-linecap':'round'}));
+  g.append(S('line',{x1:x1, y1:y1, x2:xt, y2:yt, stroke:color, 'stroke-width':R*0.05}));
+  g.append(S('circle',{cx, cy, r:R*0.05, fill:'#2c2c2c', stroke:color, 'stroke-width':R*0.02}));
+  g.append(S('circle',{cx, cy, r:R*0.022, fill:color}));
 }
-function band(f, t0, t1, rIn, rOut){
-  if(f.linear){ const [x0]=f.pt(t0,0), [x1]=f.pt(t1,0); return `M${x0},${f.cy-rOut} H${x1} V${f.cy-rIn} H${x0} Z`; }
-  rIn=Math.max(0,rIn);
-  const span=Math.abs(f.rg*(t1-t0));
-  if(span>=359.99){
-    const c=(r)=>`M${f.cx-r},${f.cy} a${r},${r} 0 1,0 ${2*r},0 a${r},${r} 0 1,0 ${-2*r},0 Z`;
-    return c(rOut)+(rIn>0?' '+c(rIn):'');
-  }
-  const large=span>180?1:0, sweep=f.rg*(t1-t0)>=0?1:0;
-  const [a,b]=f.pt(t0,rOut), [c,d]=f.pt(t1,rOut), [e,g]=f.pt(t1,rIn), [i,j]=f.pt(t0,rIn);
-  return `M${a},${b} A${rOut},${rOut} 0 ${large},${sweep} ${c},${d} L${e},${g} A${rIn},${rIn} 0 ${large},${1-sweep} ${i},${j} Z`;
+function dialOpts(el, cx, cy, R){
+  return {cx, cy, R, start:+sv(el,'StartAngle'), end:+sv(el,'EndAngle'), min:+sv(el,'DisplayedMin'), max:+sv(el,'DisplayedMax'), major:sv(el,'MajorSteps'), minor:sv(el,'MinorSteps'), scale:+sv(el,'Scale')||1,
+    labels:sv(el,'ShowTickLabels')!==false, majorTicks:sv(el,'ShowMajorTicks')!==false, minorTicks:sv(el,'ShowMinorTicks')!==false, arc:sv(el,'ShowArc')!==false,
+    arcColor:hexCss(sv(el,'ArcColorHex')), zones:sv(el,'Zones')};
 }
-function gaugeValue(el){ const sv=simValue(A(el,'SelectedVehicleParamater')); if(sv!==undefined) return sv; const mn=parseFloat(A(el,'GaugeSettingsMinValue'))||0, mx=parseFloat(A(el,'GaugeSettingsMaxValue')); return mn+((isFinite(mx)?mx:100)-mn)*preview; }
-function drawGauge(g, el, w, h, kind){
-  const linear = kind==='linear', clock = kind==='clock';
-  const val = clock?0:gaugeValue(el);
-  const now=new Date(); const clockVals=[now.getSeconds()*6, now.getMinutes()*6+now.getSeconds()/10, (now.getHours()%12)*30+now.getMinutes()/2];
-  // bands
-  for(const P of prefixes(el,'Bars')){
-    if(A(el,P+'Visible')!=='True') continue;
-    const col=css(A(el,P+'Color')); if(!col) continue;
-    const f=frameFor(el,P,w,h,linear); const r=glen(el,P,'Radius',w,h,0), bw=glen(el,P,'Width',w,h,0);
-    g.append(S('path',{d:band(f,0,1,r,r+bw),fill:col,'fill-rule':'evenodd'}));
-  }
-  // ticks (static and lit)
-  const tickSets=[...prefixes(el,'Points',3).map(p=>[p,false]), ...prefixes(el,'PointerPoints',3).map(p=>[p,true])];
-  for(const [P,lit] of tickSets){
-    if(A(el,P+'Visible')!=='True') continue;
-    const f=frameFor(el,P,w,h,linear);
-    const n=Math.max(2,Math.round(gnum(el,P,'PointsCount',11))), sub=Math.max(0,Math.round(gnum(el,P,'SubPointsCount',4)));
-    let litT=1; if(lit){ const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100); litT=Math.max(0,Math.min(1,(val-mn)/((mx-mn)||1))); }
-    const c2=+A(el,P+'StartPointColor2'), c3=+A(el,P+'StartPointColor3');
-    const colFor=(i,isSub)=>{ const k=isSub?'SubPointsColor':'PointsColor'; let c=A(el,P+k);
-      if(c2>=0 && i>=c2 && css(A(el,P+k+'2'))) c=A(el,P+k+'2');
-      if(c3>=0 && i>=c3 && css(A(el,P+k+'3'))) c=A(el,P+k+'3'); return css(c); };
-    const R=glen(el,P,'PointsRad',w,h), Ln=glen(el,P,'PointsLength',w,h), W1=glen(el,P,'PointsCloseWidth',w,h), W2=glen(el,P,'PointsFarWidth',w,h);
-    const sR=glen(el,P,'SubPointsRad',w,h), sL=glen(el,P,'SubPointsLength',w,h), sW1=glen(el,P,'SubPointsCloseWidth',w,h), sW2=glen(el,P,'SubPointsFarWidth',w,h);
-    for(let i=0;i<n;i++){
-      const t=i/(n-1); if(lit && t>litT+1e-9) break;
-      const c=colFor(i,false); if(c && Ln) g.append(S('polygon',{points:quad(f,t,R,R+Ln,W1,W2),fill:c}));
-      if(i<n-1) for(let j=1;j<=sub;j++){ const ts=(i+j/(sub+1))/(n-1); if(lit && ts>litT) break; const sc=colFor(i,true); if(sc && sL) g.append(S('polygon',{points:quad(f,ts,sR,sR+sL,sW1,sW2),fill:sc})); }
-    }
-  }
-  // scale numbers
-  for(const P of prefixes(el,'Label',2)){
-    if(A(el,P+'Visible')!=='True') continue;
-    const f=frameFor(el,P,w,h,linear);
-    const n=Math.max(2,Math.round(gnum(el,P,'LabelsCount',11)));
-    const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100), sc=gnum(el,P,'Scale',1);
-    const R=glen(el,P,'Radius',w,h), bw=glen(el,P,'W',w,h,w*0.1), bh=glen(el,P,'H',w,h,h*0.08);
-    const col=css(A(el,P+'TextColor'))||'#fff'; const maxFs=L(A(el,P+'MaxFontSize'),w,h,'y');
-    const fmtS=A(el,P+'Format');
-    for(let i=0;i<n;i++){
-      const t=i/(n-1); const v=(mn+(mx-mn)*t)*sc;
-      const [x,y]=f.pt(t,R); fitText(g, csFormat(v,fmtS), x-bw/2, y-bh/2, bw, bh, col, isFinite(maxFs)?maxFs:1e9);
-    }
-  }
-  // needles
-  prefixes(el,'Pointer',5).forEach((P,pi)=>{
-    if(A(el,P+'Visible')!=='True') return;
-    const f=frameFor(el,P,w,h,linear);
-    const mn=gnum(el,P,'MinValue',0), mx=gnum(el,P,'MaxValue',100);
-    const v=clock?clockVals[pi%3]:val;
-    const t=Math.max(0,Math.min(1,(v-mn)/((mx-mn)||1)));
-    const r0=glen(el,P,'PointerRad',w,h), len=glen(el,P,'PointerLength',w,h);
-    // sweep arc
-    const aw=glen(el,P,'ArcPointerWidth',w,h), ac=css(A(el,P+'ArcPointerColor'));
-    if(aw>0 && ac){ const ar=glen(el,P,'ArcPointerRad',w,h); if(t>0) g.append(S('path',{d:band(f,0,t,ar,ar+aw),fill:ac})); }
-    // trail
-    const shc=css(A(el,P+'ShadowColor'));
-    if(shc && len){
-      const span = linear ? (glen(el,P,'LinearShadowRange',w,h)/(f.len||1)) : (gnum(el,P,'CircularShadowRange',0)/(Math.abs(f.rg)||360));
-      if(span>0){ const steps=8; for(let s=0;s<steps;s++){ const a=Math.max(0,t-span*(s+1)/steps), b=Math.max(0,t-span*s/steps); if(b<=a) continue; g.append(S('path',{d:band(f,a,b,Math.max(0,r0),r0+len),fill:shc,opacity:((1-s/steps)*0.9).toFixed(2)})); } }
-    }
-    const pc=css(A(el,P+'PointerColor'));
-    if(pc && len) g.append(S('polygon',{points:quad(f,t,r0,r0+len,glen(el,P,'PointerCloseWidth',w,h),glen(el,P,'PointerFarWidth',w,h)),fill:pc}));
-    const cr=glen(el,P,'CircleRad',w,h), cc=css(A(el,P+'CircleColor'));
-    if(cr>0 && cc){ const [x,y]=f.linear?f.pt(t,0):[f.cx,f.cy]; g.append(S('circle',{cx:x,cy:y,r:cr,fill:cc})); }
+function face(g, cx, cy, R){ g.append(S('circle',{cx, cy, r:R*0.985, fill:TH.face, stroke:TH.ring, 'stroke-width':R*0.03})); }
+function skin(g, el, cx, cy, R){   // a picture used as the dial face
+  const u=imgUrl(sv(el,'BackgroundImagePath')); if(u) g.append(S('image',{href:u, x:cx-R, y:cy-R, width:2*R, height:2*R, preserveAspectRatio:'xMidYMid meet'})); return !!u; }
+function drawAnalog(g, el, w, h){
+  const R=Math.min(w,h)/2, cx=w/2, cy=h/2; if(!skin(g,el,cx,cy,R)) face(g,cx,cy,R);
+  const o=dialOpts(el,cx,cy,R); drawScale(g,o);
+  const v=wv(el.DataIndex, o.min, o.max), t=clamp01((v-o.min)/((o.max-o.min)||1));
+  if(sv(el,'ShowTargetNeedle') && sv(el,'TargetDataIndex')>=0){ const tv=wv(sv(el,'TargetDataIndex'), o.min, o.max); needle(g,cx,cy,R,o.start+(o.end-o.start)*clamp01((tv-o.min)/((o.max-o.min)||1)), hexCss(sv(el,'TargetNeedleColorHex'))||TH.green, 0.5); }
+  needle(g, cx, cy, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.accent);
+  if(sv(el,'ShowValueText')!==false) T(g, cx, cy+R*0.22, valText(el.DataIndex, v, sv(el,'Format')), R*0.2, '#fff', 'middle');
+  if(showLabel(el)) TF(g, cx, cy+R*0.42, labelOf(el), R*0.1, R*0.9, TH.dim, 'middle');
+  const u=unitOf(el, sv(el,'Unit')), sc=o.scale; const ut=(sc>1?'×'+sc+' ':'')+(u||''); if(ut.trim()) TF(g, cx, cy+R*0.55, ut, R*0.075, R*0.9, TH.dim, 'middle');
+  if(sv(el,'ShowInnerValue') && sv(el,'InnerDataIndex')>=0){ const iv=wv(sv(el,'InnerDataIndex')); T(g, cx, cy-R*0.3, valText(sv(el,'InnerDataIndex'), iv), R*0.1, TH.dim, 'middle'); }
+}
+function drawSmall(g, el, w, h){
+  const R=Math.min(w,h)/2, cx=w/2, cy=h/2; if(!skin(g,el,cx,cy,R)) face(g,cx,cy,R);
+  const o=Object.assign(dialOpts(el,cx,cy,R),{labelSize:0.14, labelR:0.64}); drawScale(g,o);
+  const v=wv(el.DataIndex, o.min, o.max), t=clamp01((v-o.min)/((o.max-o.min)||1));
+  needle(g, cx, cy+R*0.12, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.accent, 0.55);
+  const lab=[showLabel(el)?labelOf(el):'', unitOf(el, sv(el,'Unit'))].filter(Boolean).join('  ');
+  TF(g, cx, cy+R*0.42, lab, R*0.12, R*1.2, TH.dim, 'middle');
+  if(sv(el,'ShowValueText')) T(g, cx, cy+R*0.66, valText(el.DataIndex, v, sv(el,'Format')), R*0.16, '#fff', 'middle');
+}
+function drawHalf(g, el, w, h){
+  const st=+sv(el,'StartAngle'), en=+sv(el,'EndAngle');
+  const low=Math.max(Math.sin(st*Math.PI/180), Math.sin(en*Math.PI/180), 0.2);   // how far below the centre the face reaches
+  const R=Math.min(w/2, h/(1+low+0.08)), cx=w/2, cy=R+2;
+  const [x0,y0]=polar(cx,cy,R,st-6), [x1,y1]=polar(cx,cy,R,en+6);
+  if(!skin(g,el,cx,cy,R)) g.append(S('path',{d:`M${x0},${y0} A${R},${R} 0 1,1 ${x1},${y1} Z`, fill:'#0b0b0b', stroke:TH.ring, 'stroke-width':R*0.04, 'stroke-linejoin':'round'}));
+  const o=Object.assign(dialOpts(el,cx,cy,R),{labelSize:0.1}); drawScale(g,o);
+  const v=wv(el.DataIndex, o.min, o.max), t=clamp01((v-o.min)/((o.max-o.min)||1));
+  if(sv(el,'ShowValueText')!==false) T(g, cx, cy-R*0.08, valText(el.DataIndex, v, sv(el,'Format')), R*0.15, '#fff', 'middle');
+  const lab=[showLabel(el)?labelOf(el):'', unitOf(el, sv(el,'Unit'))].filter(Boolean).join(' ');
+  TF(g, cx, cy+R*0.1, lab, R*0.085, R*0.9, TH.dim, 'middle');
+  needle(g, cx, cy+R*0.22, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.accent, 0.62);
+}
+function drawTwin(g, el, w, h){
+  const R=Math.min(w,h)/2, cx=w/2, cy=h/2; face(g,cx,cy,R);
+  const segs=(sv(el,'Segments')||[]).slice(0,2);
+  segs.forEach((s,k)=>{
+    const left=k===0, rev=!!s.Reverse; let a0=left?105:75, a1=left?255:-75; if(rev) [a0,a1]=[a1,a0];
+    const mn=+s.DisplayedMin||0, mx=+(s.DisplayedMax??100);
+    drawScale(g,{cx,cy,R,start:a0,end:a1,min:mn,max:mx,major:s.MajorSteps??4,minor:s.MinorSteps??4,scale:1,labels:sv(el,'ShowTickLabels')!==false,majorTicks:sv(el,'ShowMajorTicks')!==false,minorTicks:sv(el,'ShowMinorTicks')!==false,arc:sv(el,'ShowArc')!==false,zones:s.Zones,labelSize:0.1,labelR:0.68});
+    const v=wv(s.DataIndex, mn, mx), t=clamp01((v-mn)/((mx-mn)||1));
+    const x=cx+(left?-1:1)*R*0.33;
+    TF(g, x, cy-R*0.12, s.Label||chName(s.DataIndex), R*0.075, R*0.4, TH.dim, 'middle');
+    if(sv(el,'ShowValueText')!==false) T(g, x, cy+R*0.02, valText(s.DataIndex, v), R*0.1, '#fff', 'middle');
+    TF(g, x, cy+R*0.14, s.Unit||chUnit(s.DataIndex), R*0.06, R*0.4, TH.dim, 'middle');
+    needle(g, cx, cy, R, a0+(a1-a0)*t, TH.accent, 0.62);
   });
 }
+function drawLiquid(g, el, w, h){
+  const R=Math.min(w,h)/2, cx=w/2, cy=h/2;
+  const mn=+sv(el,'DisplayedMin'), mx=+sv(el,'DisplayedMax'), v=wv(el.DataIndex, mn, mx), t=clamp01((v-mn)/((mx-mn)||1)), pct=t*100;
+  const bowl=intCss(sv(el,'BowlColorArgb'))||'#14202e';
+  let liq=intCss(sv(el,'LiquidColorArgb'))||'#2f70c2';
+  if(sv(el,'EnableWarningColors')){ if(pct>=+sv(el,'DangerAtPercent')) liq=intCss(sv(el,'DangerColorArgb')); else if(pct>=+sv(el,'WarnAtPercent')) liq=intCss(sv(el,'WarnColorArgb')); }
+  const id='lq'+(++drawSeq); const defs=$('#cvdefs');
+  const gr=S('radialGradient',{id:id+'g', cx:'35%', cy:'30%', r:'75%'}); gr.append(S('stop',{offset:'0', 'stop-color':'#3a4352'}), S('stop',{offset:'1', 'stop-color':bowl})); defs.append(gr);
+  const cp=S('clipPath',{id:id+'c'}); cp.append(S('circle',{cx, cy, r:R*0.985})); defs.append(cp);
+  g.append(S('circle',{cx, cy, r:R*0.985, fill:`url(#${id}g)`, stroke:'#2a2f38', 'stroke-width':R*0.02}));
+  if(t>0) g.append(S('rect',{x:cx-R, y:cy+R-2*R*t, width:2*R, height:2*R*t, fill:liq, opacity:0.85, 'clip-path':`url(#${id}c)`}));
+  if(showLabel(el)) TF(g, cx, cy-R*0.3, labelOf(el), R*0.16, R*1.4, '#d8dde6', 'middle');
+  T(g, cx, cy+R*0.05, sv(el,'DisplayMode')==1 ? valText(el.DataIndex, v)+' '+unitOf(el,sv(el,'Unit')) : Math.round(pct)+'%', R*0.3, '#fff', 'middle', 700);
+}
+function drawClock(g, el, w, h){
+  const R=Math.min(w,h)/2, cx=w/2, cy=h/2; face(g,cx,cy,R);
+  for(let i=0;i<60;i++){ const a=i*6-90, maj=i%5===0; const [x0,y0]=polar(cx,cy,R*(maj?0.8:0.88),a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:maj?'#f2f2f2':'#8c8c8c','stroke-width':R*(maj?0.022:0.012)})); }
+  if(sv(el,'ShowNumbers')!==false) for(let i=1;i<=12;i++){ const [x,y]=polar(cx,cy,R*0.66,i*30-90); T(g,x,y,i,R*0.12,'#e0e0e0','middle'); }
+  const now=new Date(), s=now.getSeconds(), m=now.getMinutes()+s/60, hr=(now.getHours()%12)+m/60;
+  if(sv(el,'ShowDigitalTime')!==false){ const hh=sv(el,'Use24Hour')===false?((now.getHours()+11)%12+1):now.getHours(); T(g, cx, cy+R*0.38, `${hh}:${String(now.getMinutes()).padStart(2,'0')}`, R*0.13, '#ddd', 'middle'); }
+  const hand=(deg,len,wd,col)=>{ const [x,y]=polar(cx,cy,R*len,deg-90); g.append(S('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:col,'stroke-width':R*wd,'stroke-linecap':'round'})); };
+  hand(hr*30, 0.45, 0.045, TH.accent); hand(m*6, 0.68, 0.03, TH.accent);
+  if(sv(el,'ShowSeconds')!==false) hand(s*6, 0.78, 0.012, '#e04040');
+  g.append(S('circle',{cx,cy,r:R*0.04,fill:TH.accent}));
+}
 
-function condMet(spec){ if(!spec) return false; const [ci,op,val]=spec.split('**'); if(!(+ci>=0)) return false;
-  const v=chValue(ci), x=+val; switch(op){ case '0': return Math.abs(v-x)<1e-6||Math.round(v)===x; case '1': return Math.round(v)!==x; case '2': return v>x; case '3': return v<x; case '4': return v<=x; case '5': return v>=x; } return false; }
-function stateFor(el, idx){
-  if(SIM.on){   // live: the highest-numbered state whose conditions hold wins (an approximation of MDash)
-    let hit=0;
-    for(let n=1;n<=5;n++){ const P='State'+n, rel=+A(el,P+'ABCRelation'); if(!(rel>0)) continue;
-      const a=condMet(A(el,P+'VPConditionDetailsA')), b=condMet(A(el,P+'VPConditionDetailsB')), c=condMet(A(el,P+'VPConditionDetailsC'));
-      const ok=[false,a,a||b,a&&b,a||b||c,a&&b&&c][rel]; if(ok) hit=n; }
-    return hit||1;
-  }
-  const n=previewState[idx]; return n||1; }
-function drawItem(el, pw, ph, defs, idx, nested){
-  const r=itemRect(el,pw,ph); const {w,h}=r; const t=typeOf(el);
-  const ang=+A(el,'PositionAngle')||0;
-  const g=S('g',{class:nested?null:'item','data-i':nested?null:idx, transform:`translate(${r.x},${r.y})`+(ang?` rotate(${ang},${w/2},${h/2})`:'')});
-  if(t===11||t===12){
-    const st=stateFor(el,idx), P='State'+st;
-    const bg=css(A(el,P+'BackgroundColor')); const tmp=el.cloneNode(false);
-    if(bg) tmp.setAttribute('BackgroundColor', A(el,P+'BackgroundColor'));
-    if(A(el,P+'Url')) tmp.setAttribute('Url', A(el,P+'Url'));
-    drawBox(g,tmp,w,h,defs);
-    drawSubLabel(g, el, 'Value', w, h, A(el,P+'Text')||A(el,'Text')||'');
-  } else {
-    drawBox(g,el,w,h,defs);
-  }
-  const ch=A(el,'SelectedVehicleParamater');
-  if(t===7) drawGauge(g,el,w,h,'circular');
-  else if(t===8) drawGauge(g,el,w,h,'linear');
-  else if(t===9) drawGauge(g,el,w,h,'clock');
-  else if(t===3){
-    const sv=simValue(ch); const on=sv!==undefined?sv>0.5:preview>0.5; const pad=Math.min(w,h)*0.18; const th=h-2*pad, tw=Math.min(w-2*pad, th*2.2); const x0=(w-tw)/2, y0=pad;
-    g.append(S('rect',{x:x0,y:y0,width:tw,height:th,rx:th/2,fill:css(A(el,'SliderColor'))||'#888',opacity:on?1:.5}));
-    g.append(S('circle',{cx:on?x0+tw-th/2:x0+th/2,cy:y0+th/2,r:th*0.42,fill:css(A(el,'CircleColor'))||'#ccc'}));
-  }
-  if(t!==11&&t!==12){
-    if(ch!=null){ drawSubLabel(g,el,'Name',w,h,chName(ch)); drawSubLabel(g,el,'Unit',w,h,chUnit(ch)); drawSubLabel(g,el,'Value',w,h,sampleText(ch)); }
-  }
-  for(const child of elems(el,'DashoItem')) g.append(drawItem(child,w,h,defs,-1,true));
+/* ---------- card widgets ---------- */
+function drawText(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  const v=wv(el.DataIndex), unit=unitOf(el, sv(el,'Unit')), txt=valText(el.DataIndex, v, sv(el,'Format'));
+  const mm=sv(el,'ShowMinMax'); let top=6;
+  if(showLabel(el)){ const ls=Math.min(h*0.24, w*0.3); TF(g, 8, top+ls*0.6, labelOf(el), ls, w-16, '#c8c8c8', 'start', 500); top+=ls*1.2; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:'#333','stroke-width':1})); }
+  const bottom=h-(mm?h*0.2:6), cy=(top+bottom)/2, vs=Math.min((bottom-top)*0.8, h*0.5);
+  const us=vs*0.42, tw=textW(txt,vs)+(unit?textW(' '+unit,us):0), k=Math.min(1,(w-14)/Math.max(1,tw)), x0=w/2-tw*k/2;
+  T(g, x0, cy, txt, vs*k, '#fff', 'start');
+  if(unit) T(g, x0+textW(txt,vs)*k+us*0.3*k, cy+vs*k*0.12, unit, us*k, TH.dim, 'start');
+  if(mm){ const ms=Math.min(h*0.1, 14); T(g, 8, h-ms*0.9, 'MIN --', ms, TH.dim); T(g, w-8, h-ms*0.9, 'MAX --', ms, TH.dim, 'end'); }
+}
+function drawBar(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  const mn=+sv(el,'DisplayedMin'), mx=+sv(el,'DisplayedMax'), v=wv(el.DataIndex, mn, mx), t=clamp01((v-mn)/((mx-mn)||1));
+  const unit=unitOf(el, sv(el,'Unit')), vt=valText(el.DataIndex, v, sv(el,'Format'));
+  const hs=Math.min(h*0.17, w*0.16), lab=showLabel(el)?labelOf(el):'';
+  const line=[lab, vt+(unit?' '+unit:'')].filter(Boolean); const tot=textW(line.join(' '), hs), k=Math.min(1,(w-14)/Math.max(1,tot));
+  let x=8; if(lab){ T(g, x, h*0.24, lab, hs*0.92*k, '#cfcfcf'); x+=textW(lab+' ',hs*0.92*k); } T(g, x, h*0.24, vt+(unit?' '+unit:''), hs*k, TH.accent);
+  const zones=sv(el,'Zones')||[]; let fill=TH.accent;
+  for(const z of zones) if(v>=+z.From && v<=+z.To){ const c=rgbaCss(z.Color); if(c) fill=c; }
+  if(sv(el,'IsVertical')){ const bx=w*0.38, bw=w*0.24, by=h*0.38, bh=h*0.44; g.append(S('rect',{x:bx,y:by,width:bw,height:bh,rx:3,fill:TH.track})); g.append(S('rect',{x:bx,y:by+bh*(1-t),width:bw,height:bh*t,rx:3,fill})); }
+  else { const by=h*0.39, bh=h*0.3; g.append(S('rect',{x:8,y:by,width:w-16,height:bh,rx:3,fill:TH.track})); if(t>0) g.append(S('rect',{x:8,y:by,width:(w-16)*t,height:bh,rx:3,fill})); }
+  const ns=Math.min(h*0.17, w*0.15); T(g, 8, h*0.86, niceNum(mn), ns, '#cfcfcf'); T(g, w-8, h*0.86, niceNum(mx), ns, '#cfcfcf', 'end');
+}
+function drawShift(g, el, w, h){
+  card(g, el, w, h, TH.green);
+  const zs=['Zone1','Zone2','Zone3'].map(k=>sv(el,k)||{}), rpm=wv(el.DataIndex, 0, +sv(el,'MaxRpm')||8000), maxR=+sv(el,'MaxRpm')||8000;
+  const leds=[]; zs.forEach((z,k)=>{ const n=Math.max(0,+z.LedCount||0), s0=+z.StartRpm||0, s1=k<2&&zs[k+1].StartRpm?+zs[k+1].StartRpm:maxR; for(let i=0;i<n;i++) leds.push({on:rpm>=s0+(s1-s0)*i/Math.max(1,n), col:hexCss(z.ColorHex)||TH.green, zone:k}); });
+  if(sv(el,'Reversed')) leds.reverse();
+  const n=Math.max(1,leds.length), vert=sv(el,'IsVertical');
+  const r=vert?Math.min(w*0.2, h*0.8/(n*2.2)):Math.min(h*0.11, (w-12)/(n*2.25)), cy=h*0.4;
+  leds.forEach((l,i)=>{ const p=(i+0.5)/n; const x=vert?w/2:6+(w-12)*p, y=vert?6+(h*0.72)*p:cy; g.append(S('circle',{cx:x,cy:y,r,fill:l.on?l.col:'#2a2a2a'}));
+    if(!vert && i>0 && leds[i-1].zone!==l.zone){ const lx=6+(w-12)*(i/n); g.append(S('line',{x1:lx,x2:lx,y1:h*0.12,y2:h*0.66,stroke:'#444','stroke-width':1.2})); } });
+  const fs=Math.min(h*0.2, w*0.12);
+  if(showLabel(el)) T(g, 8, h*0.84, labelOf(el), fs, '#cfcfcf');
+  if(sv(el,'ShowValue')!==false) T(g, w-8, h*0.84, Math.round(rpm)+' rpm', fs, '#cfcfcf', 'end');
+}
+function drawDeviation(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  const a=wv(el.DataIndex), ti=sv(el,'TargetDataIndex'), tgt=ti>=0?wv(ti, ...chRange(el.DataIndex)):+(sv(el,'TargetValue')||0);
+  const rng=+sv(el,'DeviationRange')||1, d=a-tgt, dec=Math.max(decimalsFor(CH.get(+el.DataIndex)),1);
+  const fs=Math.min(h*0.16, w*0.12);
+  if(showLabel(el)) TF(g, 8, h*0.17, labelOf(el), fs, w-16, '#d0d0d0', 'start', 500);
+  const l2=`A:${a.toFixed(dec)} T:${tgt.toFixed(dec)}`, dt=(d>=0?'+':'')+(sv(el,'ShowPercent')?(d/(tgt||1)*100).toFixed(0)+'%':d.toFixed(dec));
+  const k=Math.min(1,(w-16)/Math.max(1,textW(l2+'  '+dt, fs))); T(g, 8, h*0.4, l2, fs*k, TH.dim); T(g, w-8, h*0.4, dt, fs*k, Math.abs(d)>rng*0.5?TH.accent:TH.green, 'end');
+  const by=h*0.55, bh=h*0.2, t=Math.max(-1,Math.min(1,d/rng));
+  g.append(S('rect',{x:8,y:by,width:w-16,height:bh,rx:3,fill:TH.track}));
+  const mid=w/2; if(t) g.append(S('rect',{x:t>0?mid:mid+(w/2-8)*t,y:by,width:Math.abs((w/2-8)*t),height:bh,fill:Math.abs(t)>0.5?TH.accent:TH.green}));
+  g.append(S('line',{x1:mid,x2:mid,y1:by-2,y2:by+bh+2,stroke:'#888','stroke-width':1.5}));
+  const ns=Math.min(h*0.14,w*0.1); T(g, 8, h*0.88, '-'+niceNum(rng), ns, '#cfcfcf'); T(g, mid, h*0.88, '0', ns, '#cfcfcf', 'middle'); T(g, w-8, h*0.88, '+'+niceNum(rng), ns, '#cfcfcf', 'end');
+}
+function cmpInd(op, v, x){ switch(+op){ case 0: return Math.abs(v-x)<1e-4; case 1: return Math.abs(v-x)>=1e-4; case 2: return v>x; case 3: return v<x; case 4: return v>=x; case 5: return v<=x; } return false; }
+function cmpWarn(op, v, x){ switch(+op){ case 0: return v>x; case 1: return v<x; case 2: return Math.abs(v-x)<1e-4; case 3: return v>=x; case 4: return v<=x; case 5: return Math.abs(v-x)>=1e-4; } return false; }
+function drawIndicator(g, el, w, h){
+  card(g, el, w, h);
+  const v=wv(el.DataIndex), on=cmpInd(sv(el,'Operator'), v, +sv(el,'Threshold'));
+  const col=hexCss(on?sv(el,'ActiveColorHex'):sv(el,'PassiveColorHex'))||'#444';
+  const sz=Math.min(w, h*0.78)*0.62/72; const p=S('path',{d:sv(el,'SymbolPath')||'M 0,-36 L 31,18 L -31,18 Z', fill:col, transform:`translate(${w/2},${h*0.42}) scale(${sz})`}); g.append(p);
+  const fs=Math.min(h*0.14, w*0.13);
+  if(showLabel(el)) TF(g, 8, h*0.87, labelOf(el), fs, w*0.6, '#d0d0d0');
+  if(sv(el,'ShowValue')!==false) T(g, w-8, h*0.87, valText(el.DataIndex, v), fs, TH.dim2, 'end');
+}
+function warnState(el){
+  const L=+sv(el,'Logic')||0, A=cmpWarn(sv(el,'OperatorA'), wv(el.DataIndex), +sv(el,'ThresholdA'));
+  const B=sv(el,'DataIndexB')>=0 && cmpWarn(sv(el,'OperatorB'), wv(sv(el,'DataIndexB')), +sv(el,'ThresholdB'));
+  const C=sv(el,'DataIndexC')>=0 && cmpWarn(sv(el,'OperatorC'), wv(sv(el,'DataIndexC')), +sv(el,'ThresholdC'));
+  return [A, A&&B, A&&B&&C, A||B, A||B||C][L] ?? A;
+}
+function drawWarning(g, el, w, h){
+  card(g, el, w, h);
+  const on=warnState(el), v=wv(el.DataIndex);
+  const flash = on && sv(el,'FlashOnWarning') && SIM.on && Math.floor(performance.now()/1000*(+sv(el,'FlashHz')||2)*2)%2;
+  const col=hexCss(on&&!flash?sv(el,'WarningColorHex'):sv(el,'NormalColorHex'))||'#1b3a1f';
+  const ih=h*0.68; g.append(S('rect',{x:6,y:6,width:w-12,height:ih-6,rx:5,fill:col}));
+  if(on) TF(g, w/2, 3+ih/2, sv(el,'WarningText')||'', ih*0.4, w-20, '#fff', 'middle', 700);
+  const fs=Math.min(h*0.17, w*0.15);
+  if(showLabel(el)) TF(g, 8, h*0.86, labelOf(el), fs, w*0.65, '#d0d0d0');
+  T(g, w-8, h*0.86, valText(el.DataIndex, v), fs, on?TH.accent:TH.green, 'end');
+}
+function drawScatter(g, el, w, h){
+  card(g, el, w, h);
+  const cx=w/2, cy=h/2, r=Math.min(w,h)*0.44;
+  g.append(S('line',{x1:cx-r,x2:cx+r,y1:cy,y2:cy,stroke:'#333'})); g.append(S('line',{x1:cx,x2:cx,y1:cy-r,y2:cy+r,stroke:'#333'}));
+  g.append(S('circle',{cx,cy,r:r*0.5,fill:'none',stroke:'#444','stroke-width':1.2}));
+  g.append(S('circle',{cx,cy,r,fill:'none',stroke:TH.accent,'stroke-width':2}));
+  const fs=Math.min(w,h)*0.07; T(g, cx+fs*0.6, cy-r+fs*0.9, niceNum(+sv(el,'MaxRangeY')||2), fs, '#ccc'); T(g, cx+r-fs*0.4, cy-fs*0.9, niceNum(+sv(el,'MaxRangeX')||2), fs, '#ccc', 'end');
+  const [mnY,mxY]=chRange(el.DataIndex), [mnX,mxX]=chRange(sv(el,'DataIndexX'));
+  const py=(clamp01((wv(el.DataIndex)-mnY)/((mxY-mnY)||1))-0.5)*2, px=(clamp01((wv(sv(el,'DataIndexX'))-mnX)/((mxX-mnX)||1))-0.5)*2;
+  const dx=cx+px*r*0.9, dy=cy-py*r*0.9; g.append(S('circle',{cx:dx,cy:dy,r:r*0.06,fill:'none',stroke:TH.accent,'stroke-width':1.5})); g.append(S('circle',{cx:dx,cy:dy,r:r*0.025,fill:TH.accent}));
+}
+function drawGps(g, el, w, h){
+  card(g, el, w, h);
+  for(const [x,y,r] of [[0.5,0.36,0.05],[0.58,0.38,0.02],[0.31,0.55,0.02],[0.42,0.62,0.02],[0.66,0.57,0.025]]) g.append(S('circle',{cx:w*x,cy:h*y,r:Math.min(w,h)*r,fill:'#5a5a5a'}));
+  TF(g, w/2, h*0.48, 'GPS TRACK', Math.min(w,h)*0.13, w*0.85, '#8a8a8a', 'middle', 700);
+}
+function drawCustom(g, el, w, h){
+  card(g, el, w, h);
+  TF(g, 8, h-12, (sv(el,'WidgetName')||'Custom widget').toUpperCase(), Math.min(h*0.08, 13), w-16, TH.dim2, 'start', 500);
+  TF(g, w/2, h*0.45, 'Built in MDash', Math.min(h*0.1,14), w-16, '#555', 'middle');
+}
+function drawMapper(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  let top=6; const ls=Math.min(h*0.15, w*0.2);
+  if(showLabel(el)){ TF(g, 8, top+ls*0.65, labelOf(el), ls, w-16, '#cfcfcf', 'start', 600); top+=ls*1.35; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:'#333'})); }
+  const v=wv(el.DataIndex), maps=sv(el,'Mappings')||[];
+  const hit=maps.find(m=>v>=+m.From-0.5 && v<=+m.To+0.5 && (+m.From===+m.To ? Math.round(v)===+m.From : true));
+  const txt=hit?hit.Text:(sv(el,'FallbackText')??'—');
+  TF(g, w/2, (top+h)/2, txt, (h-top)*0.62, w-16, '#fff', 'middle', 500);
+}
+function drawMultiValue(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  const rows=sv(el,'Rows')||[], fs=Math.min(h*0.11, w*0.1), mm=sv(el,'ShowMinMax')!==false;
+  TF(g, 8, h*0.12, sv(el,'Title')||labelOf(el), fs*1.05, w*0.7, '#d8d8d8', 'start', 500);
+  T(g, w-8, h*0.12, sv(el,'Unit')||(rows[0]?chUnit(rows[0].DataIndex):''), fs*0.8, TH.dim, 'end');
+  g.append(S('line',{x1:8,x2:w-8,y1:h*0.21,y2:h*0.21,stroke:'#333'}));
+  const cols=mm?[['NOW',0.62],['MIN',0.8],['MAX',0.95]]:[['NOW',0.95]];
+  for(const [t,x] of cols) T(g, w*x, h*0.3, t, fs*0.72, TH.dim, 'end');
+  const y0=h*0.38, rh=(h-y0-4)/Math.max(1,rows.length);
+  rows.forEach((r,i)=>{ const y=y0+rh*i; if(i%2) g.append(S('rect',{x:5,y,width:w-10,height:rh,fill:'#262626',rx:3}));
+    TF(g, 10, y+rh/2, r.Label||chName(r.DataIndex), Math.min(fs, rh*0.6), w*0.42, '#d0d0d0');
+    const v=wv(r.DataIndex); T(g, w*cols[0][1], y+rh/2, SIM.on?valText(r.DataIndex,v):'–', Math.min(fs,rh*0.55), '#bbb', 'end');
+    if(mm){ T(g, w*0.8, y+rh/2, '–', Math.min(fs,rh*0.55), '#888', 'end'); T(g, w*0.95, y+rh/2, '–', Math.min(fs,rh*0.55), '#888', 'end'); } });
+}
+function drawSwitch(g, el, w, h){
+  card(g, el, w, h, TH.accent);
+  const on = el.DataIndex>=0 ? wv(el.DataIndex)>0.5 : preview>0.5;
+  const fs=Math.min(h*0.15, w*0.14);
+  TF(g, w/2, h*0.17, sv(el,'SwitchName')||labelOf(el), fs, w-16, '#d0d0d0', 'middle', 500);
+  const pw=w-16, ph=Math.min(h*0.34, pw*0.45), py=h*0.3, r=ph/2;
+  g.append(S('rect',{x:8,y:py,width:pw,height:ph,rx:r,fill:hexCss(on?sv(el,'OnColorHex'):sv(el,'OffColorHex'))||'#777'}));
+  g.append(S('circle',{cx:on?8+pw-r:8+r, cy:py+r, r:r*0.85, fill:'#fff', stroke:'#666', 'stroke-width':1}));
+  T(g, w/2, h*0.84, on?(sv(el,'OnLabel')||'ON'):(sv(el,'OffLabel')||'OFF'), fs, '#d0d0d0', 'middle');
+}
+function drawImageW(g, el, w, h){
+  const u=imgUrl(sv(el,'ImagePath'));
+  if(u){ const fitMode=+sv(el,'Fit')||0; g.append(S('image',{href:u, x:0, y:0, width:w, height:h, opacity:+sv(el,'Opacity')??1, preserveAspectRatio:fitMode===1?'xMidYMid slice':fitMode===2?'none':'xMidYMid meet'})); return; }
+  g.append(S('rect',{x:1,y:1,width:w-2,height:h-2,rx:6,fill:'none',stroke:'#555','stroke-width':1.5,'stroke-dasharray':'7 5'}));
+  const s=Math.min(w,h)*0.3, x=w/2-s/2, y=h/2-s*0.4;
+  g.append(S('rect',{x,y,width:s,height:s*0.8,rx:s*0.08,fill:'none',stroke:'#777','stroke-width':Math.max(1,s*0.06)}));
+  g.append(S('path',{d:`M${x+s*0.08},${y+s*0.7} L${x+s*0.4},${y+s*0.4} L${x+s*0.62},${y+s*0.6} L${x+s*0.75},${y+s*0.5} L${x+s*0.92},${y+s*0.7}`,fill:'none',stroke:'#777','stroke-width':Math.max(1,s*0.05)}));
+  g.append(S('circle',{cx:x+s*0.72,cy:y+s*0.25,r:s*0.08,fill:'none',stroke:'#777','stroke-width':Math.max(1,s*0.05)}));
+}
+const DRAW = {TextWidget:drawText, AnalogGaugeWidget:drawAnalog, HalfGaugeWidget:drawHalf, SmallGaugeWidget:drawSmall, MultiGaugeWidget:drawTwin, HorizontalBarWidget:drawBar,
+  DeviationBarWidget:drawDeviation, LiquidGaugeWidget:drawLiquid, ShiftLightWidget:drawShift, WarningLightWidget:drawWarning, IndicatorWidget:drawIndicator, ValueMapperWidget:drawMapper,
+  MultiValueWidget:drawMultiValue, SwitchWidget:drawSwitch, ClockWidget:drawClock, ScatterPlotWidget:drawScatter, GpsTrackWidget:drawGps, ImageWidget:drawImageW, CustomWidget:drawCustom};
+let drawSeq=0;
+function drawItem(el, idx){
+  const r=itemRect(el), {w,h}=r;
+  const g=S('g',{class:'item', 'data-i':idx, transform:`translate(${r.x},${r.y})`});
+  if(el.ShadowEnabled){ const a=(+el.ShadowAngle||90)*Math.PI/180, d=+el.ShadowDistance||4; g.setAttribute('style',`filter:drop-shadow(${(Math.cos(a)*d).toFixed(1)}px ${(Math.sin(a)*d).toFixed(1)}px ${((+el.ShadowSpread||10)/2).toFixed(1)}px ${hexCss(el.ShadowColorHex)||'rgba(0,0,0,.6)'})`); }
+  const fn=DRAW[wtOf(el).cls];
+  try{ if(fn) fn(g, el, w, h); else { card(g, el, w, h); TF(g, w/2, h/2, typeName(el), 14, w-10, TH.dim, 'middle'); } }
+  catch(e){ console.warn('draw', e); card(g, el, w, h); TF(g, w/2, h/2, typeName(el)+' (?)', 12, w-10, '#c66', 'middle'); }
+  g.append(S('rect',{x:0, y:0, width:w, height:h, fill:'transparent'}));   // makes the whole box clickable
   return g;
+}
+function isDynamic(el){ return el.DataIndex>=0 || /Clock|MultiValue|MultiGauge|Deviation|Scatter|Warning/.test(el['$type']||''); }
+function simRedraw(){
+  if(drag || !doc) return; const layer=$('#items'); if(!layer) return;
+  items().forEach((el,i)=>{ if(!isDynamic(el)) return; const old=layer.querySelector(`[data-i="${i}"]`); if(old) old.replaceWith(drawItem(el,i)); });
 }
 
 function sizeCanvas(){
   const st=$('#stage'); const {w,h}=scrSize();
-  const k=Math.min((st.clientWidth-60)/w, (st.clientHeight-80-(SIM.open?(($('#simBar').offsetHeight||70)+10):0))/h);
+  const k=Math.min((st.clientWidth-60)/w, (st.clientHeight-80-(SIM.open?(($('#simBar').offsetHeight||70)+10):0))/(h+BAR_DP));
   $('#frame').style.marginBottom=SIM.open?(($('#simBar').offsetHeight||70)+10)+'px':'';
   view.k=k; const svg=$('#cv'); svg.style.width=(w*k)+'px'; svg.style.height=(h*k)+'px';
+  const bar=$('#mbar'); bar.style.height=(BAR_DP*k)+'px'; bar.style.width=(w*k)+'px'; bar.style.fontSize=(BAR_DP*k*0.42)+'px';
 }
 function renderCanvas(){
-  const svg=$('#cv'); svg.innerHTML=''; clipSeq=0;
+  const svg=$('#cv'); svg.innerHTML=''; drawSeq=0;
   const {w,h}=scrSize(); svg.setAttribute('viewBox',`0 0 ${w} ${h}`); sizeCanvas();
-  const defs=S('defs'); svg.append(defs);
-  const scr=curScreen();
-  svg.append(S('rect',{x:0,y:0,width:w,height:h,fill:'#000'}));
-  if(!scr){ fitText(svg,'No screens in this orientation — add one on the left',0,h*0.45,w,h*0.1,'#667',40); return; }
-  const bgG=S('g'); drawBox(bgG,scr,w,h,defs,true); svg.append(bgG);
+  svg.append(S('defs',{id:'cvdefs'}));
+  const pg=curScreen();
+  svg.append(S('rect',{x:0,y:0,width:w,height:h,fill:TH.page}));
+  $('#mbarName').textContent=pg?(pg.Name||'Page'):'';
+  if(!pg){ T(svg, w/2, h*0.45, 'No pages in this orientation: add one on the left', Math.min(20,w/30), '#667', 'middle'); return; }
+  const bu=imgUrl(pg.BackgroundImagePath); if(bu) svg.append(S('image',{href:bu, x:0, y:0, width:w, height:h, preserveAspectRatio:'xMidYMid slice'}));
   const layer=S('g',{id:'items'}); svg.append(layer);
-  items(scr).forEach((it,i)=>layer.append(drawItem(it,w,h,defs,i)));
+  items(pg).forEach((it,i)=>layer.append(drawItem(it,i)));
   svg.append(S('g',{id:'guides'}));
   svg.append(S('g',{id:'overlay'}));
   drawOverlay();
-  $('#devInfo').textContent=`${w}×${h}px · ${fmt(w/dev.d)}×${fmt(h/dev.d)}dp`;
+  $('#devInfo').textContent=`${fmt(w)}×${fmt(h)} dp page`;
 }
 function drawOverlay(){
   const ov=$('#overlay'); if(!ov) return; ov.innerHTML='';
-  const {w,h}=scrSize(); const its=items(); const k=view.k||1; const hs=9/k;
+  const its=items(); const k=view.k||1; const hs=9/k;
   for(const i of sel){
-    const el=its[i]; if(!el) continue; const r=itemRect(el,w,h); const ang=+A(el,'PositionAngle')||0;
-    const g=S('g',{transform:`translate(${r.x},${r.y})`+(ang?` rotate(${ang},${r.w/2},${r.h/2})`:'')});
+    const el=its[i]; if(!el) continue; const r=itemRect(el);
+    const g=S('g',{transform:`translate(${r.x},${r.y})`});
     g.append(S('rect',{x:0,y:0,width:r.w,height:r.h,fill:'none',stroke:'#3fa7ff','stroke-width':2/k,'pointer-events':'none'}));
     if(sel.length===1){
       const pts={nw:[0,0],n:[r.w/2,0],ne:[r.w,0],e:[r.w,r.h/2],se:[r.w,r.h],s:[r.w/2,r.h],sw:[0,r.h],w:[0,r.h/2]};
@@ -997,42 +1136,38 @@ function drawOverlay(){
     }
     ov.append(g);
   }
-  const info = sel.length===1 ? (()=>{ const r=itemRect(its[sel[0]],w,h); return `${typeName(its[sel[0]])} · x ${fmt(r.x/dev.d)} y ${fmt(r.y/dev.d)} · ${fmt(r.w/dev.d)}×${fmt(r.h/dev.d)}dp`; })() : sel.length?`${sel.length} selected`:'';
+  const info = sel.length===1 ? (()=>{ const r=itemRect(its[sel[0]]); return `${typeName(its[sel[0]])} · x ${fmt(r.x)} y ${fmt(r.y)} · ${fmt(r.w)}×${fmt(r.h)} dp`; })() : sel.length?`${sel.length} selected`:'';
   $('#selInfo').textContent=info;
 }
 
 /* ====================================================================
    Panels
    ==================================================================== */
-function renderAll(){ renderCanvas(); renderScreens(); renderPalette(); renderLayers(); renderImages(); renderProps(); renderAlignBar(); updateUndoBtns(); $('#themeName').value=A(rootEl(),'Name')||''; }
-function renderScreens(){
-  $$seg('#orientSeg', orient);
+function renderAll(){ renderCanvas(); renderPages(); renderPalette(); renderLayers(); renderImages(); renderProps(); renderAlignBar(); updateUndoBtns(); $('#themeName').value=doc?doc.name:''; }
+function renderPages(){
+  for(const b of $('#orientSeg').children) b.classList.toggle('on', +b.dataset.o===orient);
   const box=$('#scrList'); box.innerHTML='';
-  screens().forEach((s,i)=>box.append(H('div',{class:'row'+(i===scrIdx?' sel':''),onclick:()=>{scrIdx=i;sel=[];previewState={};renderAll();}},
-    H('span',{class:'nm'},'Screen '+(i+1)), H('span',{class:'sub'},items(s).length+' items'))));
+  pages().forEach((p,i)=>box.append(H('div',{class:'row'+(i===scrIdx?' sel':''), title:'Double-click to rename', onclick:()=>{ scrIdx=i; sel=[]; renderAll(); }, ondblclick:()=>renamePage(p)},
+    H('span',{class:'nm'}, (p.IsStartupPage?'★ ':'')+(p.Name||'Page '+(i+1))), H('span',{class:'sub'}, items(p).length+' widgets'))));
+  if(!pages().length) box.append(H('div',{class:'hint'},'No '+(orient?'portrait':'landscape')+' pages yet.'));
 }
-function $$seg(q,val){ for(const b of $(q).children) b.classList.toggle('on', b.dataset.o===val); }
+function renamePage(p){ const n=prompt('Page name', p.Name||''); if(n==null) return; pushUndo(); p.Name=n.trim()||p.Name; changed(true); }
 function renderPalette(){
   const box=$('#palette'); box.innerHTML='';
-  const defs=typeDefs().filter(d=>+A(d,'Index')>=0);
-  defs.sort((a,b)=>{ const ca=/^MainTypes/.test(A(a,'GUID'))?0:1, cb=/^MainTypes/.test(A(b,'GUID'))?0:1; return ca-cb || (+A(a,'Index'))-(+A(b,'Index')); });
-  for(const d of defs){ const nm=A(d,'Name'); if(/^(Board|Item)$/.test(nm)) continue;
-    box.append(H('button',{title:'Add '+nm, onclick:()=>addItem(d)}, nm)); }
+  for(const t of Object.values(WT)) if(!t.noAdd) box.append(H('button',{title:'Add '+t.name, onclick:()=>addWidget(t.cls)}, t.name));
 }
 function renderLayers(){
   const box=$('#layers'); box.innerHTML=''; const its=items();
-  for(let i=its.length-1;i>=0;i--){ const el=its[i]; const ch=A(el,'SelectedVehicleParamater');
-    box.append(H('div',{class:'row'+(sel.includes(i)?' sel':''),onclick:(e)=>{ if(e.shiftKey||e.ctrlKey){ toggleSel(i); } else sel=[i]; selectionChanged(); }},
-      H('span',{class:'nm'}, typeName(el)), H('span',{class:'sub'}, ch!=null&&+ch>=0?chName(ch):'')));
+  for(let i=its.length-1;i>=0;i--){ const el=its[i];
+    box.append(H('div',{class:'row'+(sel.includes(i)?' sel':''), onclick:(e)=>{ if(e.shiftKey||e.ctrlKey) toggleSel(i); else sel=[i]; selectionChanged(); }},
+      H('span',{class:'nm'}, typeName(el)+(el.IsLocked?' 🔒':'')), H('span',{class:'sub'}, labelOf(el))));
   }
-  if(!its.length) box.append(H('div',{class:'hint'},'Empty screen. Add a widget above.'));
+  if(!its.length) box.append(H('div',{class:'hint'},'Empty page. Add a widget above.'));
 }
 function renderImages(){
   const box=$('#imgList'); box.innerHTML='';
-  for(const im of elems(imagesEl(),'Image')){ const url=A(im,'Url');
-    box.append(H('div',{class:'im',title:imgLabel(url)}, H('img',{src:imgCache.get(url)}), H('span',{class:'n'},imgLabel(url)),
-      H('button',{title:'Remove image',onclick:(e)=>{e.stopPropagation(); removeImage(url);}},'✕')));
-  }
+  for(const p of Object.keys(doc?doc.images:{})) box.append(H('div',{class:'im', title:p}, H('img',{src:doc.images[p]}), H('span',{class:'n'}, imgLabel(p)),
+    H('button',{title:'Remove image', onclick:(e)=>{ e.stopPropagation(); removeImage(p); }},'✕')));
 }
 function renderAlignBar(){
   const bar=$('#alignbar'); bar.innerHTML='';
@@ -1046,164 +1181,196 @@ function renderAlignBar(){
 }
 
 /* ---------- properties ---------- */
-const COMMON_LAYOUT=[['PositionX','X','len','scr'],['PositionY','Y','len','scr'],['SizeW','Width','len','scr'],['SizeH','Height','len','scr'],['PositionAngle','Rotation (°)','num']];
-const COMMON_STYLE=[['BackgroundColor','Background','color'],['Url','Image','image'],['BorderBorderColor','Border colour','color'],['BorderBorderWidth','Border width','len'],['RoundedRoundHorizontal','Corner radius X','len'],['RoundedRoundVertical','Corner radius Y','len']];
-const GAUGE_F=[['GaugeSettingsMinValue','Min value','num'],['GaugeSettingsMaxValue','Max value','num'],['GaugeSettingsStartAngle','Start angle (°)','num'],['GaugeSettingsCircularRange','Sweep (°)','num'],['GaugeSettingsLinearRange','Scale length','len'],['GaugeSettingsCount','Major ticks','num'],['GaugeSettingsSubCount','Minor per major','num'],['GaugeSettingsScale','Label multiplier','num'],['GaugeSettingsCenterX','Centre X','len'],['GaugeSettingsCenterY','Centre Y','len']];
-const GEOM_F=[['StartAngle','Start angle (°)','num'],['CircularRange','Sweep (°)','num'],['LinearRange','Length','len'],['CenterX','Centre X','len'],['CenterY','Centre Y','len']];
-const PTR_F=[['Visible','Visible','bool'],['PointerColor','Needle colour','color'],['PointerLength','Length','len'],['PointerRad','Start offset','len'],['PointerCloseWidth','Width at base','len'],['PointerFarWidth','Width at tip','len'],['CircleRad','Hub / marker size','len'],['CircleColor','Hub / marker colour','color'],['ArcPointerWidth','Sweep arc width','len'],['ArcPointerRad','Sweep arc radius','len'],['ArcPointerColor','Sweep arc colour','color'],['ShadowColor','Trail colour','color'],['CircularShadowRange','Trail length (°)','num'],['LinearShadowRange','Trail length','len'],['MinValue','Min value','num'],['MaxValue','Max value','num'],...GEOM_F];
-const BAR_F=[['Visible','Visible','bool'],['Color','Colour','color'],['Radius','Inner radius / offset','len'],['Width','Thickness','len'],...GEOM_F];
-const PTS_F=[['Visible','Visible','bool'],['PointsColor','Major colour','color'],['SubPointsColor','Minor colour','color'],['PointsRad','Major radius','len'],['PointsLength','Major length','len'],['PointsCloseWidth','Major width (in)','len'],['PointsFarWidth','Major width (out)','len'],['SubPointsRad','Minor radius','len'],['SubPointsLength','Minor length','len'],['SubPointsCloseWidth','Minor width (in)','len'],['SubPointsFarWidth','Minor width (out)','len'],['PointsCount','Major count','num'],['SubPointsCount','Minor count','num'],['StartPointColor2','Colour 2 from tick #','num'],['PointsColor2','Major colour 2','color'],['SubPointsColor2','Minor colour 2','color'],['StartPointColor3','Colour 3 from tick #','num'],['PointsColor3','Major colour 3','color'],['SubPointsColor3','Minor colour 3','color'],['MinValue','Min value','num'],['MaxValue','Max value','num'],...GEOM_F];
-const LBL_F=[['Visible','Visible','bool'],['TextColor','Text colour','color'],['Radius','Radius / offset','len'],['Format','Number format','text'],['LabelsCount','Count','num'],['Scale','Multiplier','num'],['MinValue','Min value','num'],['MaxValue','Max value','num'],['W','Text box width','len'],['H','Text box height','len'],['MaxFontSize','Max font size','len'],...GEOM_F];
-const SUB_F=[['Visible','Visible','bool'],['TextColor','Text colour','color'],['X','X','len'],['Y','Y','len'],['W','Width','len'],['H','Height','len'],['MaxFontSize','Max font size','len'],['BackgroundColor','Background','color'],['TextShadowColor','Shadow colour','color'],['TextShadowRadius','Shadow blur','len'],['Angle','Rotation (°)','num']];
-const STATE_F=[['ABCRelation','Active when','abc'],['VPConditionDetailsA','Condition A','cond'],['VPConditionDetailsB','Condition B','cond'],['VPConditionDetailsC','Condition C','cond'],['Url','Image','image'],['BackgroundColor','Background','color'],['Text','Text','text'],['FlashOption','Flash','flash'],['TurnOnAfter','On delay (ms)','num'],['TurnOffAfter','Off delay (ms)','num']];
+// Each entry: [path, label, kind, extra]. Paths are inside the widget; Settings.* falls back to MDash's default.
+const RANGE_F=[['Settings.DisplayedMin','Scale min','num'],['Settings.DisplayedMax','Scale max','num']];
+const DIAL_F=[...RANGE_F,['Settings.MajorSteps','Major ticks','int'],['Settings.MinorSteps','Minor per major','int'],['Settings.StartAngle','Start angle (°)','num'],['Settings.EndAngle','End angle (°)','num'],
+  ['Settings.Unit','Unit','text'],['Settings.Format','Number format','fmt'],['Settings.ShowValueText','Show value','bool'],['Settings.ShowTickLabels','Tick numbers','bool'],['Settings.ShowMajorTicks','Major ticks','bool'],
+  ['Settings.ShowMinorTicks','Minor ticks','bool'],['Settings.ShowArc','Arc','bool']];
+const TF_SPEC = {
+  TextWidget:[['Settings.Unit','Unit','text'],['Settings.Format','Number format','fmt'],['Settings.ShowMinMax','Show min/max','bool']],
+  AnalogGaugeWidget:[...DIAL_F.slice(0,2),['Settings.Scale','Tick number scale','select',SCALES],...DIAL_F.slice(2),['Settings.ArcColorHex','Arc colour','hex?'],['Settings.NeedleColorHex','Needle colour','hex?'],
+    ['Settings.ShowTargetNeedle','Target needle','bool'],['Settings.TargetDataIndex','Target channel','channel'],['Settings.ShowInnerValue','Inner value','bool'],['Settings.InnerDataIndex','Inner channel','channel'],
+    ['Settings.BackgroundImagePath','Face image','image'],['Settings.NeedleImagePath','Needle image','image'],['Settings.HubImagePath','Hub image','image'],['Settings.Zones','Zones','zones']],
+  HalfGaugeWidget:[...DIAL_F,['Settings.Zones','Zones','zones']],
+  SmallGaugeWidget:[...DIAL_F,['Settings.Zones','Zones','zones']],
+  MultiGaugeWidget:[['Settings.ShowValueText','Show values','bool'],['Settings.ShowTickLabels','Tick numbers','bool'],['Settings.ShowMajorTicks','Major ticks','bool'],['Settings.ShowMinorTicks','Minor ticks','bool'],['Settings.ShowArc','Arc','bool'],['Settings.Segments','Gauges','segments']],
+  HorizontalBarWidget:[...RANGE_F,['Settings.Unit','Unit','text'],['Settings.Format','Number format','fmt'],['Settings.IsVertical','Vertical','bool'],['Settings.Zones','Zones','zones']],
+  DeviationBarWidget:[['Settings.TargetDataIndex','Target channel','channel'],['Settings.DeviationRange','± range','num'],['Settings.Unit','Unit','text'],['Settings.ShowPercent','Show as %','bool'],['Settings.IsVertical','Vertical','bool']],
+  LiquidGaugeWidget:[...RANGE_F,['Settings.Unit','Unit','text'],['Settings.DisplayMode','Show','select',[[0,'Percent'],[1,'Value']]],['Settings.LiquidColorArgb','Liquid colour','argb'],['Settings.BowlColorArgb','Bowl colour','argb'],
+    ['Settings.EnableWarningColors','Warning colours','bool'],['Settings.WarnAtPercent','Warn at %','num'],['Settings.WarnColorArgb','Warn colour','argb'],['Settings.DangerAtPercent','Danger at %','num'],['Settings.DangerColorArgb','Danger colour','argb']],
+  ShiftLightWidget:[['Settings.MaxRpm','Max rpm','num'],
+    ...[1,2,3].flatMap(n=>[[`Settings.Zone${n}.StartRpm`,`Zone ${n} from rpm`,'num'],[`Settings.Zone${n}.LedCount`,`Zone ${n} LEDs`,'int'],[`Settings.Zone${n}.ColorHex`,`Zone ${n} colour`,'hex']]),
+    ['Settings.IsVertical','Vertical','bool'],['Settings.Reversed','Reversed','bool'],['Settings.Symmetrical','From both ends','bool'],['Settings.ShowValue','Show rpm','bool']],
+  WarningLightWidget:[['Settings.Logic','Warn when','select',LOGIC],['Settings.OperatorA','A: channel is','select',OPS_WARN],['Settings.ThresholdA','A: value','num'],
+    ['Settings.DataIndexB','B: channel','channel',{none:true}],['Settings.OperatorB','B: is','select',OPS_WARN],['Settings.ThresholdB','B: value','num'],
+    ['Settings.DataIndexC','C: channel','channel',{none:true}],['Settings.OperatorC','C: is','select',OPS_WARN],['Settings.ThresholdC','C: value','num'],
+    ['Settings.WarningText','Warning text','text'],['Settings.WarningColorHex','Warning colour','hex'],['Settings.NormalColorHex','Normal colour','hex'],['Settings.LowText','Low text','text'],['Settings.LowColorHex','Low colour','hex'],
+    ['Settings.FlashOnWarning','Flash on warning','bool'],['Settings.FlashHz','Flash rate (Hz)','num'],['Settings.OnDelaySec','On delay (s)','num'],['Settings.OffDelaySec','Off delay (s)','num']],
+  IndicatorWidget:[['Settings.Operator','On when value is','select',OPS_IND],['Settings.Threshold','Threshold','num'],['Settings.ActiveColorHex','On colour','hex'],['Settings.PassiveColorHex','Off colour','hex'],
+    ['Settings.SymbolPath','Symbol (SVG path)','text'],['Settings.ShowValue','Show value','bool']],
+  ValueMapperWidget:[['Settings.FallbackText','Otherwise show','text'],['Settings.Mappings','Values → text','mappings']],
+  MultiValueWidget:[['Settings.Title','Title','text'],['Settings.Unit','Unit','text'],['Settings.ShowMinMax','Min/max columns','bool'],['Settings.HighlightHighest','Highlight highest','bool'],
+    ['Settings.UseWarning','Warn above','bool'],['Settings.WarnAbove','Warn value','num'],['Settings.Rows','Rows','rows']],
+  SwitchWidget:[['Settings.SwitchName','Name','text'],['Settings.SwitchIndex','BT switch #','int'],['Settings.OnLabel','On text','text'],['Settings.OffLabel','Off text','text'],['Settings.OnColorHex','On colour','hex'],['Settings.OffColorHex','Off colour','hex'],
+    ['Settings.Momentary','Momentary','bool'],['Settings.AutoOffMs','Auto-off (ms)','int'],['Settings.AllowSend','Sends to ECU','bool']],
+  ClockWidget:[['Settings.ShowSeconds','Second hand','bool'],['Settings.ShowNumbers','Numbers','bool'],['Settings.ShowDigitalTime','Digital time','bool'],['Settings.Use24Hour','24-hour','bool']],
+  ScatterPlotWidget:[['Settings.DataIndexX','X channel','channel'],['Settings.MaxRangeX','X range','num'],['Settings.MaxRangeY','Y range','num'],['Settings.MaxHistory','History points','int']],
+  GpsTrackWidget:[['Settings.MaxHistory','History points','int'],['Settings.TrackLineWidth','Line width','num'],['Settings.UseAndroidGps','Use phone GPS','bool']],
+  ImageWidget:[['Settings.ImagePath','Image','image'],['Settings.Fit','Fit','select',[[0,'Fit'],[1,'Fill'],[2,'Stretch']]],['Settings.Opacity','Opacity (0–1)','num']],
+  CustomWidget:[['Settings.WidgetName','Name','text']],
+};
+const NO_CHANNEL = /^(MultiGauge|MultiValue|Clock|GpsTrack|Image|Switch)Widget$/;
 
 function renderProps(){
   const box=$('#props'); box.innerHTML=''; closePop();
   if(!doc) return;
-  const its=items(); const {w:sw,h:sh}=scrSize();
+  const its=items();
   if(sel.length===0){
-    const scr=curScreen();
-    box.append(H('div',{class:'empty'},H('b',null,'Screen '+(scrIdx+1)),H('br'),'Click a widget to edit it. Shift-click or drag a box to select several. Drag to move, use the handles to resize, arrow keys to nudge.'));
-    if(scr) box.append(group('Screen background', scr, COMMON_STYLE.filter(f=>f[0]!=='BorderBorderWidth'), '', {w:sw,h:sh}, true));
+    const pg=curScreen();
+    box.append(H('div',{class:'empty'},H('b',null,pg?pg.Name||'Page':'No page'),H('br'),'Click a widget to edit it. Shift-click or drag a box to select several. Drag to move, use the handles to resize, arrow keys to nudge.'));
+    if(pg){
+      box.append(group('Page', [
+        ['Name', ctlText(pg.Name, v=>{ pg.Name=v; renderPages(); $('#mbarName').textContent=v; })],
+        ['Startup page', ctlBool(pg.IsStartupPage, v=>{ if(v) doc.pages.forEach(p=>{ if((p.Orientation|0)===orient) p.IsStartupPage=false; }); pg.IsStartupPage=v; renderPages(); })],
+        ['Watch page', ctlBool(pg.IsWatchPage, v=>{ pg.IsWatchPage=v; })],
+        ['Background', ctlImage(pg.BackgroundImagePath, v=>{ pg.BackgroundImagePath=v; renderCanvas(); })],
+      ], true));
+      box.append(H('div',{class:'sec'}, H('button',{onclick:copyPageToOther, title:'Copy this page, scaled to fit, into the other orientation'}, 'Copy to '+(orient?'landscape':'portrait'))));
+    }
     return;
   }
   if(sel.length>1){ box.append(H('div',{class:'empty'},`${sel.length} widgets selected. Use the toolbar above the canvas to align, distribute or match sizes.`)); return; }
-  const el=its[sel[0]]; const t=typeOf(el); const r=itemRect(el,sw,sh); const dims={w:r.w,h:r.h};
+  const el=its[sel[0]]; const cls=wtOf(el).cls;
   box.append(H('div',{class:'sec'},H('h3',null,typeName(el),H('span',{class:'grow'}),H('span',{class:'sub'},'#'+(sel[0]+1)))));
-  box.append(group('Position & size', el, COMMON_LAYOUT, '', dims, true));
-  if(has(el,'SelectedVehicleParamater')) box.append(group('Data', el, [['SelectedVehicleParamater','Channel','channel'],['UnitIndex','Unit option','num']], '', dims, true));
-  box.append(group('Appearance', el, COMMON_STYLE, '', dims, t<7||t>9));
-  if(t===7||t===8) box.append(group('Gauge scale', el, GAUGE_F, '', dims, true));
-  if(t===7||t===8||t===9){
-    const clockNames=['Second hand','Minute hand','Hour hand'];
-    prefixes(el,'Pointer').forEach((P,i)=>box.append(group(t===9?clockNames[i]||P:'Needle '+(i+1), el, PTR_F, P, dims, false, true)));
-    prefixes(el,'Bars').forEach((P,i)=>box.append(group('Band / arc '+(P.slice(4)||''), el, BAR_F, P, dims, false, true)));
-    prefixes(el,'Points',3).forEach(P=>box.append(group('Ticks '+(P.slice(6)||''), el, PTS_F, P, dims, false, true)));
-    prefixes(el,'PointerPoints',3).forEach(P=>box.append(group('Lit ticks '+P.slice(13), el, PTS_F, P, dims, false, true)));
-    prefixes(el,'Label',2).forEach(P=>box.append(group('Scale numbers '+(P.slice(5)||''), el, LBL_F, P, dims, false, true)));
-  }
-  if(t===11||t===12){
-    for(let n=1;n<=5;n++) if(has(el,'State'+n+'ABCRelation')) box.append(stateGroup(el,n,dims));
-  }
-  for(const P of ['Value','Name','Unit']) if(has(el,P+'LabelVisible')) box.append(group(({Value:t===11||t===12?'Text label':'Value text',Name:'Name text',Unit:'Unit text'})[P], el, SUB_F.map(f=>[ 'Label'+f[0], f[1], f[2] ]), P, dims, false, true));
-  if(t===3) box.append(group('Switch', el, [['SliderColor','Track colour','color'],['CircleColor','Knob colour','color'],['Function','Function','num'],['ReturnToOffAfterMillSecs','Auto-off (ms)','num']], '', dims, true));
-  if(has(el,'ActionType')) box.append(group('Button action', el, [['ActionType','Action type','num'],['Function','Function','num'],['SelectedApp','App','num']], '', dims, false));
+  box.append(group('Position & size (dp)', [['X','Position.X','num'],['Y','Position.Y','num'],['Width','Size.Width','num'],['Height','Size.Height','num'],['Locked in MDash','IsLocked','bool']]
+    .map(([l,p,k])=>[l, field(el,p,k)]), true));
+  const data=[];
+  if(!NO_CHANNEL.test(cls)) data.push(['Channel', ctlChannel(el.DataIndex, i=>setMainChannel(el,i), true)]);
+  else if(cls==='SwitchWidget') data.push(['State channel', ctlChannel(el.DataIndex, i=>{ el.DataIndex=i; }, true)]);
+  data.push(['Label', ctlText(el.CustomLabel, v=>{ el.CustomLabel=v; }, autoLabel(el)+' (automatic)')], ['Show label', field(el,'ShowLabel','bool')], ['Background', field(el,'ShowBackground','bool')]);
+  box.append(group('Data & label', data, true));
+  const spec=TF_SPEC[cls]||[];
+  if(spec.length) box.append(group(typeName(el), spec.map(([p,l,k,x])=>[l, field(el,p,k,x)]), true));
+  box.append(group('Shadow', [['Shadow', field(el,'ShadowEnabled','bool')],['Colour', field(el,'ShadowColorHex','hex')],['Angle (°)', field(el,'ShadowAngle','num')],['Distance', field(el,'ShadowDistance','num')],['Blur', field(el,'ShadowSpread','num')]], false));
   box.append(rawGroup(el));
 }
-function group(title, el, spec, P, dims, open, visTag){
-  const d=H('details',{open:!!open});
-  const sum=H('summary',null,title);
-  if(visTag && has(el,P+'Visible')) sum.append(H('span',{class:'tag'+(A(el,P+'Visible')==='True'?'':' off')}, A(el,P+'Visible')==='True'?'shown':'hidden'));
-  if(visTag && A(el,P+'Visible')==='True' && /^(Pointer1|Points1|Label1|Value|Bars1|Pointer|Points|Label|Bars)$/.test(P)) d.open=true;
-  d.append(sum);
+function group(title, rows, open){
+  const d=H('details',{open:!!open}); d.append(H('summary',null,title));
   const fs=H('div',{class:'fields'});
-  for(const [k,label,kind,scope] of spec){
-    const key=P+k; if(!has(el,key)) continue;
-    const pd = scope==='scr' ? scrSize() : dims;
-    fs.append(H('label',{title:key},label), field(el,key,kind,pd));
-  }
-  if(!fs.children.length) return document.createDocumentFragment();
-  d.append(fs); return d;
-}
-function stateGroup(el,n,dims){
-  const P='State'+n; const active=+A(el,P+'ABCRelation')>0;
-  const d=H('details',{open:n===1||(previewState[sel[0]]===n)});
-  const sum=H('summary',null,'State '+n, H('span',{class:'tag'+(active?'':' off')}, active?'in use':'unused'));
-  d.append(sum);
-  const fs=H('div',{class:'fields'});
-  fs.append(H('label',null,'Preview'), H('button',{class:previewState[sel[0]]===n||(!previewState[sel[0]]&&n===1)?'on':'',onclick:()=>{previewState[sel[0]]=n; renderCanvas(); renderProps();}},'Show this state'));
-  for(const [k,label,kind] of STATE_F){ const key=P+k; if(!has(el,key)) continue; fs.append(H('label',{title:key},label), field(el,key,kind,dims)); }
+  for(const [label, ctl] of rows){ if(!ctl) continue; if(ctl.classList && ctl.classList.contains('full')) fs.append(H('label',{class:'full'},label), ctl); else fs.append(H('label',{title:label},label), ctl); }
   d.append(fs); return d;
 }
 function rawGroup(el){
-  const d=H('details',null,H('summary',null,'All attributes',H('span',{class:'tag'},el.attributes.length+'')));
-  const wrap=H('div',{class:'raw'});
-  const q=H('input',{type:'text',placeholder:'Filter attributes…'}); const tb=H('table');
-  const fill=()=>{ tb.innerHTML=''; const f=q.value.toLowerCase(); let n=0;
-    for(const a of [...el.attributes]){ if(f && !a.name.toLowerCase().includes(f)) continue; if(++n>400) break;
-      const inp=H('input',{type:'text',value:a.value,onfocus:pushUndo,onchange:()=>{ el.setAttribute(a.name, inp.value); changed(); }});
-      tb.append(H('tr',null,H('td',null,a.name),H('td',null,inp))); } };
-  q.addEventListener('input',fill); d.addEventListener('toggle',()=>{ if(d.open && !tb.children.length) fill(); });
-  wrap.append(q,tb); d.append(wrap); return d;
+  const d=H('details',null,H('summary',null,'JSON (advanced)'));
+  const ta=H('textarea',{spellcheck:false, style:'width:100%;height:260px;background:#0c0e12;color:var(--text);border:1px solid var(--line);border-radius:6px;font:11.5px ui-monospace,Consolas,monospace'});
+  const fill=()=>{ ta.value=JSON.stringify(el,null,1); };
+  const apply=H('button',{onclick:()=>{ try{ const o=JSON.parse(ta.value); if(typeof o!=='object'||!o['$type']) throw new Error('needs a "$type"'); pushUndo(); for(const k of Object.keys(el)) delete el[k]; Object.assign(el,o); changed(true); }catch(e){ toast('JSON not applied: '+e.message); } }},'Apply');
+  d.addEventListener('toggle',()=>{ if(d.open) fill(); });
+  d.append(H('div',{class:'raw'}, ta, H('div',{class:'tools',style:'margin-top:6px'}, apply, H('span',{class:'hint'},'Edit any property MDash stores for this widget.'))));
+  return d;
 }
 function changed(full){ if(full) renderAll(); else { renderCanvas(); renderLayers(); } scheduleSave(); }
-function setAttr(el,k,v){ el.setAttribute(k,String(v)); changed(); }
+function setMainChannel(el, i){
+  const oldName = el.DataIndex>=0 ? chName(el.DataIndex) : '';
+  el.DataIndex=i; const c=CH.get(i);
+  if(c){ el.Min=c.min; el.Max=c.max; }
+  if(i>=0) el.Label=chName(i); else if(!el.Label || el.Label===oldName) el.Label=wtOf(el).name;
+}
 
-function field(el,key,kind,dims){
-  const val=A(el,key);
-  const ax=axisOf(key.replace(/^(Pointer|Bars|Points|PointerPoints|Label)\d*/,''));
+/* ---------- controls: each gets its value and a setter; field() ties one to a widget property ---------- */
+function field(el, path, kind, extra){
+  const isS=path.startsWith('Settings.'), def=isS?gp(SDEF[wtOf(el).cls]||{}, path.slice(9)):undefined;
+  let v=gp(el,path); if(v===undefined||v===null) v=def;
+  const set=nv=>{ sp(el,path,nv); };
   switch(kind){
-  case 'bool': { const c=H('input',{type:'checkbox',checked:val==='True',onchange:()=>{ pushUndo(); el.setAttribute(key,c.checked?'True':'False'); changed(); renderProps(); }}); return H('div',null,c); }
-  case 'num': case 'text': {
-    const main=val==='MainValue';
-    const inp=H('input',{type:kind==='num'&&!main?'number':'text',value:main?'':val,placeholder:main?'inherit (gauge)':'',step:'any',onfocus:pushUndo,
-      oninput:()=>{ if(kind==='num' && inp.value==='' ) return; el.setAttribute(key, inp.value===''&&main?'MainValue':inp.value); changed(); }});
-    if(kind==='num' && (main || /^(Pointer|Bars|Points|PointerPoints|Label)\d*(MinValue|MaxValue|StartAngle|CircularRange|PointsCount|SubPointsCount|LabelsCount|Scale)$/.test(key) && has(el,'GaugeSettingsMinValue')))
-      return inheritWrap(el,key,inp,main);
-    return inp; }
-  case 'len': return lenField(el,key,dims,ax);
-  case 'color': return colorField(el,key);
-  case 'image': return imageField(el,key);
-  case 'channel': return H('button',{class:'chbtn',onclick:(e)=>openChannelPop(e.currentTarget,+val,(i)=>{ pushUndo(); el.setAttribute(key,String(i)); changed(); renderProps(); })}, chLabel(val));
-  case 'abc': return selectField(el,key,ABC);
-  case 'flash': return selectField(el,key,[['-1','Steady'],['0','Steady'],['1','Flash (1)'],['2','Flash (2)']]);
-  case 'cond': return condField(el,key);
+    case 'num': return ctlNum(v, set);
+    case 'int': return ctlNum(v, n=>set(Math.round(n)), 1);
+    case 'text': return ctlText(v, set);
+    case 'fmt': return ctlText(v, s=>set(s===''?null:s), 'e.g. 0.0');
+    case 'bool': return ctlBool(v, set, true);
+    case 'select': return ctlSelect(v, extra, set);
+    case 'channel': return ctlChannel(v, set, true);
+    case 'hex': return ctlColor(v, 'hex', set);
+    case 'hex?': return ctlColor(v, 'hex', set, true);
+    case 'rgba': return ctlColor(v, 'rgba', set);
+    case 'argb': return ctlColor(v, 'argb', set);
+    case 'image': return ctlImage(v, set);
+    case 'zones': return listEditor(el, path, [['From','num',70],['To','num',70],['Color','rgba']], ()=>({From:0, To:100, Color:'#E04040FF'}));
+    case 'mappings': return listEditor(el, path, [['From','num',50],['To','num',50],['Text','text']], ()=>({From:0, To:0, Text:''}));
+    case 'rows': return listEditor(el, path, [['DataIndex','channel'],['Label','text']], ()=>({DataIndex:18, Label:''}));
+    case 'segments': return segEditor(el, path);
   }
-  return H('span',null,val);
+  return H('span',null,String(v));
 }
-function chLabel(v){ v=+v; return v<0||isNaN(v)?'— none —':`${chName(v)}  ·  #${v}`; }
-function inheritWrap(el,key,inp,main){
-  const cb=H('input',{type:'checkbox',checked:main,title:'Use the gauge-wide value',onchange:()=>{ pushUndo(); if(cb.checked) el.setAttribute(key,'MainValue'); else { const gk=key.replace(/^(Pointer|Bars|Points|PointerPoints|Label)\d*/,''); el.setAttribute(key, A(el,'GaugeSettings'+(GS_MAP[gk]||(gk==='SubPointsCount'?'SubCount':gk)))||'0'); } changed(); renderProps(); }});
-  return H('div',{class:'lenf'}, inp, H('label',{class:'hint',style:'display:flex;align-items:center;gap:3px'},cb,'inherit'));
-}
-function selectField(el,key,choices){
-  const v=A(el,key); const s=H('select',{onfocus:pushUndo,onchange:()=>{ el.setAttribute(key,s.value); changed(); }});
-  let found=false; for(const [cv,lab] of choices){ if(cv===v) found=true; s.append(H('option',{value:cv,selected:cv===v},lab)); }
-  if(!found) s.append(H('option',{value:v,selected:true},v));
+function ctlNum(v, set, step){ const inp=H('input',{type:'number', step:step||'any', value:v??'', onfocus:pushUndo, oninput:()=>{ if(inp.value==='' || !isFinite(+inp.value)) return; set(+inp.value); changed(); }}); return inp; }
+function ctlText(v, set, ph){ const inp=H('input',{type:'text', value:v??'', placeholder:ph||'', onfocus:pushUndo, oninput:()=>{ set(inp.value); changed(); }}); return inp; }
+function ctlBool(v, set, rerender){ const c=H('input',{type:'checkbox', checked:!!v, onchange:()=>{ pushUndo(); set(c.checked); changed(); if(rerender) renderProps(); }}); return H('div',null,c); }
+function ctlSelect(v, choices, set){
+  const s=H('select',{onfocus:pushUndo, onchange:()=>{ set(+s.value); changed(); }}); let found=false;
+  for(const [cv,lab] of choices){ const on=+cv===+v; if(on) found=true; s.append(H('option',{value:cv, selected:on}, lab)); }
+  if(!found) s.append(H('option',{value:v, selected:true}, String(v)));
   return s;
 }
-function lenField(el,key,dims,ax){
-  const val=A(el,key); const l=parseLen(val);
-  const main=l&&l.main;
-  const units=[['d','dp'],['p','px'],['%w','%W'],['%h','%H'],['%','%']];
-  const inp=H('input',{type:'number',step:'any',value:main?'':(l?fmt(l.v):''),placeholder:main?'inherit':'',onfocus:pushUndo,
-    oninput:()=>{ if(inp.value==='') return; el.setAttribute(key, inp.value+(us.value==='main'?'d':us.value)); if(us.value==='main'){ us.value='d'; } changed(); }});
-  const us=H('select',{title:'Unit: dp = density-independent px, px = device pixels, %W/%H = percent of parent width/height',onfocus:pushUndo,onchange:()=>{
-    if(us.value==='main'){ el.setAttribute(key,'MainValue'); changed(); renderProps(); return; }
-    const cur=parseLen(A(el,key));
-    if(cur && !cur.main){ const px=u2px(cur.v,cur.u,dims.w,dims.h,ax); const nv=px2u(px,us.value,dims.w,dims.h,ax); el.setAttribute(key, fmt(nv)+us.value); inp.value=fmt(nv); }
-    else { el.setAttribute(key, (inp.value||'0')+us.value); }
-    changed(); }});
-  if(main || /^(Pointer|Bars|Points|PointerPoints|Label)\d*(CenterX|CenterY|LinearRange)$/.test(key)) us.append(H('option',{value:'main',selected:main},'inherit'));
-  for(const [u,lab] of units) us.append(H('option',{value:u,selected:l&&!l.main&&l.u===u},lab));
-  return H('div',{class:'lenf'},inp,us);
-}
-function colorField(el,key){
-  const c=argb(A(el,key));
-  const pick=H('input',{type:'color',value:'#'+hex2(c.r)+hex2(c.g)+hex2(c.b),onfocus:pushUndo,onclick:pushUndo});
-  const alpha=H('input',{type:'range',min:0,max:255,value:c.a,title:'Opacity',onpointerdown:pushUndo});
-  const pct=H('span',{class:'pct'},Math.round(c.a/2.55)+'%');
-  const apply=()=>{ const h=pick.value; const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16); let a=+alpha.value; if(a===0 && document.activeElement===pick){ a=255; alpha.value=255; } pct.textContent=Math.round(a/2.55)+'%'; el.setAttribute(key,String(packColor(a,r,g,b))); changed(); };
+function chLabel(v){ v=+v; return v<0||isNaN(v)?'— none —':`${chName(v)}  ·  #${v}`; }
+function ctlChannel(v, set){ const b=H('button',{class:'chbtn', onclick:(e)=>openChannelPop(e.currentTarget, +v, i=>{ pushUndo(); set(i); changed(true); }, true)}, chLabel(v)); return b; }
+function ctlColor(v, fmtName, set, allowDefault){
+  const F=COLOR_FMT[fmtName]; const empty=v==null||v===''; const c=F.parse(v)||{a:255,r:224,g:64,b:64};
+  const hx=n=>n.toString(16).padStart(2,'0');
+  const pick=H('input',{type:'color', value:'#'+hx(c.r)+hx(c.g)+hx(c.b), onfocus:pushUndo, onclick:pushUndo});
+  const alpha=H('input',{type:'range', min:0, max:255, value:empty?255:c.a, title:'Opacity', onpointerdown:pushUndo});
+  const pct=H('span',{class:'pct'}, empty?'auto':Math.round(alpha.value/2.55)+'%');
+  const apply=()=>{ const h=pick.value; set(F.write({a:+alpha.value, r:parseInt(h.slice(1,3),16), g:parseInt(h.slice(3,5),16), b:parseInt(h.slice(5,7),16)})); pct.textContent=Math.round(alpha.value/2.55)+'%'; changed(); };
   pick.addEventListener('input',apply); alpha.addEventListener('input',apply);
-  return H('div',{class:'colf'},pick,alpha,pct);
+  const wrap=H('div',{class:'colf'},pick,alpha,pct);
+  if(allowDefault) wrap.append(H('button',{class:'icon', title:'Use MDash\'s default colour', onclick:()=>{ pushUndo(); set(''); changed(); renderProps(); }},'↺'));
+  return wrap;
 }
-function imageField(el,key){
-  const v=A(el,key)||'';
-  const s=H('select',{onfocus:pushUndo,onchange:()=>{ el.setAttribute(key,s.value); changed(); }});
-  s.append(H('option',{value:'',selected:!v},'— none —'));
-  const urls=elems(imagesEl(),'Image').map(i=>A(i,'Url'));
-  if(v && !urls.includes(v)) s.append(H('option',{value:v,selected:true},imgLabel(v)));
-  for(const u of urls) s.append(H('option',{value:u,selected:u===v},imgLabel(u)));
-  const up=H('button',{class:'icon',title:'Upload a new image',onclick:()=>pickImage((url)=>{ pushUndo(); el.setAttribute(key,url); changed(true); })},'⬆');
+function ctlImage(v, set){
+  v=v||'';
+  const s=H('select',{onfocus:pushUndo, onchange:()=>{ set(s.value); changed(); }});
+  s.append(H('option',{value:'', selected:!v},'— none —'));
+  const paths=Object.keys(doc.images||{});
+  if(v && !paths.includes(v)) s.append(H('option',{value:v, selected:true}, imgLabel(v)+' (missing)'));
+  for(const p of paths) s.append(H('option',{value:p, selected:p===v}, imgLabel(p)));
+  const up=H('button',{class:'icon', title:'Add a new image', onclick:()=>pickImage(p=>{ pushUndo(); set(p); changed(true); })},'⬆');
   return H('div',{class:'imgf'},s,up);
 }
-function condField(el,key){
-  const parts=(A(el,key)||'-1**0**0').split('**'); let [ci,op,v]=[+parts[0],parts[1]||'0',parts[2]||'0'];
-  const write=()=>{ el.setAttribute(key,`${ci}**${op}**${v}`); changed(); };
-  const chb=H('button',{class:'chbtn',title:'Channel',onclick:(e)=>openChannelPop(e.currentTarget,ci,(i)=>{ pushUndo(); ci=i; write(); chb.textContent=i<0?'— none —':chName(i); }, true)}, ci<0?'— none —':chName(ci));
-  const os=H('select',{onfocus:pushUndo,onchange:()=>{ op=os.value; write(); }}); for(const [o,lab] of OPS) os.append(H('option',{value:o,selected:o===op},lab));
-  const vi=H('input',{type:'number',step:1,value:v,title:'Whole number: compared with the channel value',onfocus:pushUndo,oninput:()=>{ v=String(Math.round(+vi.value||0)); write(); }});
-  return H('div',{class:'condf'},chb,os,vi);
+// A small table editor for a list setting (zones, mappings, rows).
+function listEditor(el, path, cols, make){
+  const isS=path.startsWith('Settings.');
+  let list=gp(el,path); if(!Array.isArray(list)){ list=JSON.parse(JSON.stringify((isS?gp(SDEF[wtOf(el).cls]||{},path.slice(9)):null)||[])); sp(el,path,list); }
+  const wrap=H('div',{class:'full', style:'display:flex;flex-direction:column;gap:4px'});
+  list.forEach((row,ri)=>{
+    const r=H('div',{style:'display:flex;gap:4px;align-items:center'});
+    for(const [key,kind,w] of cols){
+      let c; const set=nv=>{ row[key]=nv; };
+      if(kind==='num') c=ctlNum(row[key], set); else if(kind==='text') c=ctlText(row[key], set); else if(kind==='rgba') c=ctlColor(row[key],'rgba',set); else if(kind==='channel') c=ctlChannel(row[key], set);
+      c.style.flex=w?`0 0 ${w}px`:'1'; c.style.minWidth='0'; c.title=key; r.append(c);
+    }
+    r.append(H('button',{class:'icon', title:'Remove', onclick:()=>{ pushUndo(); list.splice(ri,1); changed(); renderProps(); }},'✕'));
+    wrap.append(r);
+  });
+  wrap.append(H('div',{class:'hint'}, cols.map(c=>c[0]==='DataIndex'?'Channel':c[0]).join(' · ')));
+  wrap.append(H('button',{onclick:()=>{ pushUndo(); list.push(make()); changed(); renderProps(); }},'＋ Add'));
+  return wrap;
+}
+function segEditor(el, path){
+  let segs=gp(el,path); if(!Array.isArray(segs)){ segs=JSON.parse(JSON.stringify(SDEF.MultiGaugeWidget.Segments)); sp(el,path,segs); }
+  const wrap=H('div',{class:'full', style:'display:flex;flex-direction:column;gap:8px'});
+  segs.slice(0,2).forEach((s,k)=>{
+    const f=H('div',{class:'fields', style:'padding:6px;border:1px solid var(--line);border-radius:6px'});
+    f.append(H('label',{class:'full', style:'color:var(--text)'}, k===0?'Left gauge':'Right gauge'));
+    const row=(l,c)=>f.append(H('label',null,l),c);
+    row('Channel', ctlChannel(s.DataIndex, i=>{ s.DataIndex=i; if(!s.Label||s.Label===chName(-1)) s.Label=chName(i); }));
+    row('Label', ctlText(s.Label, v=>s.Label=v)); row('Unit', ctlText(s.Unit, v=>s.Unit=v));
+    row('Scale min', ctlNum(s.DisplayedMin, v=>s.DisplayedMin=v)); row('Scale max', ctlNum(s.DisplayedMax, v=>s.DisplayedMax=v));
+    row('Major ticks', ctlNum(s.MajorSteps, v=>s.MajorSteps=Math.round(v),1)); row('Minor per major', ctlNum(s.MinorSteps, v=>s.MinorSteps=Math.round(v),1));
+    row('Reverse', ctlBool(s.Reverse, v=>s.Reverse=v));
+    if(!Array.isArray(s.Zones)) s.Zones=[];
+    f.append(H('label',{class:'full'},'Zones'), listEditor(s, 'Zones', [['From','num',60],['To','num',60],['Color','rgba']], ()=>({From:0, To:100, Color:'#E04040FF'})));
+    wrap.append(f);
+  });
+  return wrap;
 }
 
 /* ---------- channel picker ---------- */
@@ -1244,91 +1411,123 @@ document.addEventListener('pointerdown',(e)=>{ if($('#pop').classList.contains('
 /* ====================================================================
    Undo / autosave
    ==================================================================== */
-function snapshot(){ return new XMLSerializer().serializeToString(doc); }
+function snapshot(){ return JSON.stringify({name:doc.name, pages:doc.pages}); }
 function pushUndo(){ if(!doc) return; const s=snapshot(); if(undoStack.length && undoStack[undoStack.length-1].s===s) return; undoStack.push({s,o:orient,i:scrIdx}); if(undoStack.length>80) undoStack.shift(); redoStack.length=0; updateUndoBtns(); }
-function restore(st){ doc=parseXml(st.s); orient=st.o; scrIdx=Math.min(st.i, Math.max(0,screens().length-1)); sel=sel.filter(i=>i<items().length); rebuildImgCache(); renderAll(); scheduleSave(); }
+function restore(st){ const d=JSON.parse(st.s); doc.name=d.name; doc.pages=d.pages; orient=st.o; scrIdx=Math.min(st.i, Math.max(0,pages().length-1)); sel=sel.filter(i=>i<items().length); renderAll(); scheduleSave(); }
 function undo(){ if(!undoStack.length) return; let st=undoStack.pop(); const cur=snapshot(); if(st.s===cur){ if(!undoStack.length){ updateUndoBtns(); return; } redoStack.push(st); st=undoStack.pop(); } else redoStack.push({s:cur,o:orient,i:scrIdx}); restore(st); }
 function redo(){ if(!redoStack.length) return; undoStack.push({s:snapshot(),o:orient,i:scrIdx}); restore(redoStack.pop()); }
 function updateUndoBtns(){ $('#undoBtn').disabled=!undoStack.length; $('#redoBtn').disabled=!redoStack.length; }
 let saveT=null;
-function scheduleSave(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem('mecu.autosave', snapshot()); localStorage.setItem('mecu.autosave.meta', JSON.stringify({orient, scrIdx, dev:dev.id, devCustom:dev.id==='custom'?dev:null, t:Date.now()})); status('Autosaved in this browser'); }catch(e){ status('Autosave failed (layout too big for browser storage). Use Save .mecu.'); } }, 800); }
+function scheduleSave(){ clearTimeout(saveT); saveT=setTimeout(()=>{ if(!doc) return; try{ localStorage.setItem('mdash2.autosave', JSON.stringify(doc)); localStorage.setItem('mdash2.autosave.meta', JSON.stringify({orient, scrIdx, t:Date.now()})); status('Autosaved in this browser'); }catch(e){ status('Autosave failed (layout too big for browser storage, probably images). Use Save .mdash.'); } }, 800); }
 
 /* ====================================================================
    Document ops
    ==================================================================== */
-function parseXml(str){
-  const d=new DOMParser().parseFromString(str,'application/xml');
-  if(d.getElementsByTagName('parsererror').length) throw new Error('Not a valid layout file (XML error).');
-  return d;
+function loadDoc(d, opts={}){
+  d.name=d.name||'My Dash'; d.pages=Array.isArray(d.pages)?d.pages:[]; d.widgets=d.widgets||[]; d.themes=d.themes||[]; d.images=d.images||{};
+  for(const p of d.pages){ p.Orientation=p.Orientation|0; if(!Array.isArray(p.Widgets)) p.Widgets=[]; }
+  doc=d; sel=[]; undoStack.length=0; redoStack.length=0;
+  orient=opts.orient!=null?opts.orient:0; if(!pages().length && pages(1-orient).length) orient=1-orient;
+  scrIdx=Math.min(opts.scrIdx||0, Math.max(0,pages().length-1));
+  renderAll();
 }
-function loadDoc(str, opts={}){
-  const d=parseXml(str);
-  if(!d.getElementsByTagName('LandscapeScreens').length && !d.getElementsByTagName('PortraitScreens').length) throw new Error('This file has no MDash screens in it.');
-  doc=d; sel=[]; previewState={}; undoStack.length=0; redoStack.length=0;
-  orient=opts.orient||'LandscapeScreens'; scrIdx=opts.scrIdx||0;
-  if(!screens().length && screens(other(orient)).length) orient=other(orient);
-  scrIdx=Math.min(scrIdx, Math.max(0,screens().length-1));
-  rebuildImgCache(); renderAll();
+// A new widget of a type, placed at x,y (dp) with optional overrides.
+function W(cls, x, y, w, h, o={}){
+  const el=newWidget(cls, o.o??orient); setRect(el, x, y, w??el.Size.Width, h??el.Size.Height);
+  if(o.ch!=null) setMainChannel(el, o.ch);
+  if(o.label!=null){ if(el.DataIndex>=0) el.CustomLabel=o.label; else el.Label=o.label; }
+  if(o.s) Object.assign(el.Settings, o.s);
+  return el;
 }
-const other = o => o==='LandscapeScreens'?'PortraitScreens':'LandscapeScreens';
-function uuid(){ return (crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);})); }
-function newFromTemplate(name){
-  // A blank layout still needs MDash's widget templates (ItemTypes): take them from a built-in theme,
-  // or failing that from the layout that's open now.
-  let src=name==='__blank' ? (DATA.themes['Theme 1']||Object.values(DATA.themes)[0]||(doc&&new XMLSerializer().serializeToString(doc))) : DATA.themes[name];
-  if(!src){ toast('Load the MDash APK (or open a .mecu) first: a new layout needs MDash\'s widget templates.'); return; }
-  loadDoc(src);
-  const root=rootEl();
-  if(name==='__blank'){
-    for(const o of ['LandscapeScreens','PortraitScreens']){ const sc=screens(o); sc.forEach((s,i)=>{ if(i>0) s.remove(); else for(const it of items(s)) it.remove(); }); }
-    root.setAttribute('Name','My Dash');
-  } else root.setAttribute('Name', 'My '+name);
-  root.setAttribute('Guid', uuid());
-  renderAll(); scheduleSave(); status('New layout from '+(name==='__blank'?'blank':name));
-}
-function exportMecu(){
-  if(!doc) return;
-  const root=rootEl();
-  let name=($('#themeName').value||'My Dash').trim(); root.setAttribute('Name',name);
-  const g=A(root,'Guid')||A(root,'GUID'); if(!g || /^theme\d$/.test(g)) root.setAttribute('Guid',uuid());
-  const xml=new XMLSerializer().serializeToString(doc);
-  const blob=new Blob([xml],{type:'text/xml'});
-  const a=H('a',{href:URL.createObjectURL(blob),download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mecu'});
-  document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
-  scheduleSave(); toast('Saved '+a.download+' — copy it to your phone and import it in MDash\'s new (beta) dashboard.');
-}
-function addItem(def){
-  if(!curScreen()){ toast('Add a screen first.'); return; }
-  pushUndo();
-  const tmpl=elems(def,'DashoItem')[0];
-  let el;
-  if(tmpl) el=tmpl.cloneNode(true);
-  else {
-    el=doc.createElement('DashoItem');
-    const base={DashoType:A(def,'Index'),CustomType:A(def,'GUID'),BackgroundColor:'0',Url:'',PermissionsAllowChangeType:'True',PermissionsAllowResize:'True',SizeW:'15%w',SizeH:'15%w',BorderBorderColor:'0',BorderBorderWidth:'0d',RoundedRoundHorizontal:'0p',RoundedRoundVertical:'0p',PermissionsAllowDrag:'True',PermissionsAllowRotate:'True',PositionAngle:'0',PermissionsAllowDelete:'True'};
-    for(const k in base) el.setAttribute(k,base[k]);
+function starterPages(kind){
+  const out=[];
+  for(const o of [0,1]){
+    const prev=orient; orient=o; const {w,h}=scrSize(o); const p=newPage(kind==='blank'?'Main':'Street', o); p.IsStartupPage=true;
+    if(kind==='street'){
+      if(o===0){
+        const g=Math.min(h-20, w*0.3), gx=(w-g)/2;
+        p.Widgets=[
+          W('ShiftLightWidget', gx, 4, g, 44, {o}),
+          W('AnalogGaugeWidget', gx, 52, g, Math.min(g, h-56), {o, ch:61}),
+          W('TextWidget', 8, 8, gx-16, 86, {o, ch:CH.has(10000)?10000:61, label:'Speed', s:{Unit:'km/h'}}),
+          W('ValueMapperWidget', 8, 102, (gx-24)/2, 110, {o}),
+          W('TextWidget', 16+(gx-24)/2, 102, (gx-24)/2, 110, {o, ch:5}),
+          W('HorizontalBarWidget', 8, 220, gx-16, Math.max(80,h-228), {o, ch:18, s:{Unit:'°C'}}),
+          W('SmallGaugeWidget', gx+g+8, 8, (w-gx-g-24)/2, (w-gx-g-24)/2, {o, ch:18}),
+          W('SmallGaugeWidget', gx+g+16+(w-gx-g-24)/2, 8, (w-gx-g-24)/2, (w-gx-g-24)/2, {o, ch:805, s:{DisplayedMax:150}}),
+          W('WarningLightWidget', gx+g+8, h-118, (w-gx-g-24)/2, 110, {o}),
+          W('LiquidGaugeWidget', gx+g+16+(w-gx-g-24)/2, h-118, Math.min(110,(w-gx-g-24)/2), Math.min(110,(w-gx-g-24)/2), {o, ch:1180}),
+        ];
+      } else {
+        const g=w-40;
+        p.Widgets=[
+          W('ShiftLightWidget', 8, 8, w-16, 50, {o}),
+          W('AnalogGaugeWidget', 20, 66, g, g, {o, ch:61}),
+          W('TextWidget', 8, 74+g, (w-24)/2, 90, {o, ch:CH.has(10000)?10000:61, label:'Speed', s:{Unit:'km/h'}}),
+          W('ValueMapperWidget', 16+(w-24)/2, 74+g, (w-24)/2, 90, {o}),
+          W('HorizontalBarWidget', 8, 172+g, (w-24)/2, 100, {o, ch:18, s:{Unit:'°C'}}),
+          W('TextWidget', 16+(w-24)/2, 172+g, (w-24)/2, 100, {o, ch:5}),
+          W('WarningLightWidget', 8, 280+g, (w-24)/2, 100, {o}),
+          W('MultiValueWidget', 16+(w-24)/2, 280+g, (w-24)/2, Math.max(100,h-288-g), {o}),
+        ];
+      }
+    }
+    if(kind==='all'){
+      p.Name='All widgets'; const types=Object.values(WT).filter(t=>!t.noAdd), cols=o===0?6:3, cw=w/cols, rh=o===0?h/3:Math.min(160,h/6);
+      p.Widgets=types.map((t,i)=>W(t.cls, (i%cols)*cw+3, Math.floor(i/cols)*rh+3, cw-6, rh-6, {o}));
+    }
+    orient=prev; out.push(p);
   }
-  const {w,h}=scrSize(); const r=itemRect(el,w,h);
-  el.setAttribute('PositionX', fmt(px2u(Math.max(0,(w-r.w)/2),'%w',w,h,'x'))+'%w');
-  el.setAttribute('PositionY', fmt(px2u(Math.max(0,(h-r.h)/2),'%h',w,h,'y'))+'%h');
-  if(!has(el,'PositionAngle')) el.setAttribute('PositionAngle','0');
-  curScreen().append(el);
-  sel=[items().length-1]; changed(true);
+  return out;
 }
-function deleteSel(){ if(!sel.length) return; pushUndo(); const its=items(); sel.map(i=>its[i]).forEach(e=>e.remove()); sel=[]; changed(true); }
-function duplicateSel(){ if(!sel.length) return; pushUndo(); const its=items(); const {w,h}=scrSize(); const off=12*dev.d; const scr=curScreen(); const n0=its.length;
-  sel.forEach(i=>{ const c=its[i].cloneNode(true); const r=itemRect(c,w,h); setLenPx(c,'PositionX',r.x+off,w,h,'x'); setLenPx(c,'PositionY',r.y+off,w,h,'y'); scr.append(c); });
-  sel=sel.map((_,k)=>n0+k); changed(true); }
-function copySel(){ const its=items(); clipboard=sel.map(i=>its[i].cloneNode(true)); if(clipboard.length) status(`Copied ${clipboard.length} widget(s)`); }
-function paste(){ if(!clipboard.length||!curScreen()) return; pushUndo(); const n0=items().length; for(const c of clipboard) curScreen().append(doc.importNode(c,true)); sel=clipboard.map((_,k)=>n0+k); changed(true); }
+function newDoc(kind){
+  loadDoc({name:kind==='blank'?'My Dash':kind==='all'?'All widgets':'Street', pages:starterPages(kind), images:{}});
+  scheduleSave(); status('New layout: '+({blank:'blank', street:'Street starter', all:'one of every widget'})[kind]);
+}
+
+/* pages */
+function addPage(dup){
+  pushUndo(); const cur=curScreen(); let p;
+  if(dup && cur){ p=JSON.parse(JSON.stringify(cur)); p.Name=(cur.Name||'Page')+' copy'; p.IsStartupPage=false; for(const w of p.Widgets) w.Id=uuid(); }
+  else p=newPage('Page '+(pages().length+1), orient);
+  const at=cur?doc.pages.indexOf(cur)+1:doc.pages.length; doc.pages.splice(at,0,p);
+  scrIdx=pages().indexOf(p); sel=[]; changed(true);
+}
+function delPage(){ const p=curScreen(); if(!p) return;
+  if(items(p).length && !confirm(`Delete page "${p.Name}" and its ${items(p).length} widgets?`)) return;
+  pushUndo(); doc.pages.splice(doc.pages.indexOf(p),1); scrIdx=Math.max(0,scrIdx-1); sel=[]; changed(true); }
+function movePage(dir){ const ps=pages(); const j=scrIdx+dir; if(j<0||j>=ps.length) return; pushUndo();
+  const a=doc.pages.indexOf(ps[scrIdx]), b=doc.pages.indexOf(ps[j]); [doc.pages[a],doc.pages[b]]=[doc.pages[b],doc.pages[a]]; scrIdx=j; changed(true); }
+function copyPageToOther(){
+  const cur=curScreen(); if(!cur) return; pushUndo();
+  const to=1-orient, A_=scrSize(orient), B_=scrSize(to), kx=B_.w/A_.w, ky=B_.h/A_.h, k=Math.min(kx,ky);
+  const p=JSON.parse(JSON.stringify(cur)); p.Orientation=to; p.IsStartupPage=!pages(to).length;
+  for(const w of p.Widgets){ const r=itemRect(w); w.Id=uuid(); w.Orientation=to;
+    const nw=r.w*k, nh=r.h*k; setRect(w, Math.min(B_.w-nw, (r.x+r.w/2)*kx-nw/2), Math.min(B_.h-nh, (r.y+r.h/2)*ky-nh/2), nw, nh); }
+  doc.pages.push(p); orient=to; scrIdx=pages().indexOf(p); sel=[]; changed(true);
+  toast('Copied to '+(to?'portrait':'landscape')+': tidy the layout there.');
+}
+
+/* widgets */
+function addWidget(cls){
+  if(!curScreen()){ toast('Add a page first.'); return; }
+  pushUndo(); const el=newWidget(cls, orient); const {w,h}=scrSize(); const r=itemRect(el);
+  const k=Math.min(1, (w-16)/r.w, (h-16)/r.h); setRect(el, (w-r.w*k)/2, (h-r.h*k)/2, r.w*k, r.h*k);
+  items().push(el); sel=[items().length-1]; changed(true);
+}
+function cloneW(el){ const c=JSON.parse(JSON.stringify(el)); c.Id=uuid(); c.Orientation=orient; return c; }
+function deleteSel(){ if(!sel.length) return; pushUndo(); const p=curScreen(); p.Widgets=items().filter((_,i)=>!sel.includes(i)); sel=[]; changed(true); }
+function duplicateSel(){ if(!sel.length) return; pushUndo(); const its=items(); const n0=its.length;
+  sel.forEach(i=>{ const c=cloneW(its[i]); const r=itemRect(c); setRect(c, r.x+12, r.y+12); its.push(c); }); sel=sel.map((_,k)=>n0+k); changed(true); }
+function copySel(){ const its=items(); clipboard=sel.map(i=>JSON.parse(JSON.stringify(its[i]))); if(clipboard.length) status(`Copied ${clipboard.length} widget(s)`); }
+function paste(){ if(!clipboard.length||!curScreen()) return; pushUndo(); const its=items(); const n0=its.length; for(const c of clipboard) its.push(cloneW(c)); sel=clipboard.map((_,k)=>n0+k); changed(true); }
 function toggleSel(i){ const k=sel.indexOf(i); if(k>=0) sel.splice(k,1); else sel.push(i); }
 function selectionChanged(){ drawOverlay(); renderLayers(); renderProps(); renderAlignBar(); }
-function zMove(dir){ if(sel.length!==1) return; const its=items(); const i=sel[0]; const j=i+dir; if(j<0||j>=its.length) return; pushUndo();
-  const el=its[i]; if(dir>0) its[j].after(el); else its[j].before(el); sel=[j]; changed(true); }
+function zMove(dir){ if(sel.length!==1) return; const its=items(); const i=sel[0], j=i+dir; if(j<0||j>=its.length) return; pushUndo(); [its[i],its[j]]=[its[j],its[i]]; sel=[j]; changed(true); }
 
 /* align */
-function rects(){ const {w,h}=scrSize(); const its=items(); return sel.map(i=>({i,el:its[i],...itemRect(its[i],w,h)})); }
-function writePos(r,x,y){ const {w,h}=scrSize(); if(x!=null) setLenPx(r.el,'PositionX',x,w,h,'x'); if(y!=null) setLenPx(r.el,'PositionY',y,w,h,'y'); }
+function rects(){ const its=items(); return sel.map(i=>({i, el:its[i], ...itemRect(its[i])})); }
+function writePos(r,x,y){ setRect(r.el, x, y); }
 function align(m){
   const rs=rects(); if(!rs.length) return; pushUndo(); const {w,h}=scrSize();
   let b; if(rs.length===1) b={l:0,t:0,r:w,b:h}; else b={l:Math.min(...rs.map(r=>r.x)),t:Math.min(...rs.map(r=>r.y)),r:Math.max(...rs.map(r=>r.x+r.w)),b:Math.max(...rs.map(r=>r.y+r.h))};
@@ -1343,48 +1542,115 @@ function distribute(ax){
   let pos=first[P]; for(const r of rs){ if(ax==='x') writePos(r,pos); else writePos(r,null,pos); pos+=r[D]+gap; }
   changed(); drawOverlay(); renderProps();
 }
-function matchSize(d){ const rs=rects(); if(rs.length<2) return; pushUndo(); const {w,h}=scrSize(); const ref=rs[0];
-  for(const r of rs.slice(1)){ if(d==='w') setLenPx(r.el,'SizeW',ref.w,w,h,'x'); else setLenPx(r.el,'SizeH',ref.h,w,h,'y'); } changed(); drawOverlay(); }
+function matchSize(d){ const rs=rects(); if(rs.length<2) return; pushUndo(); const ref=rs[0];
+  for(const r of rs.slice(1)){ if(d==='w') setRect(r.el,null,null,ref.w,null); else setRect(r.el,null,null,null,ref.h); } changed(); drawOverlay(); }
 
-/* screens */
-function screensEl(){ let s=section(orient); if(!s){ s=doc.createElement(orient); rootEl().append(s); } return s; }
-function addScreen(dup){
-  pushUndo(); const cur=curScreen(); let n;
-  if(cur) n=cur.cloneNode(!!dup);
-  else { const any=screens(other(orient))[0]; n=any?any.cloneNode(false):doc.createElement('DashoScreen'); if(!any){ n.setAttribute('DashoType','-1'); n.setAttribute('CustomType','MainTypes-1'); n.setAttribute('BackgroundColor','-16777216'); n.setAttribute('Url',''); n.setAttribute('PermissionsAllowAdd','True'); } }
-  if(cur) cur.after(n); else screensEl().append(n);
-  scrIdx=screens().indexOf(n); sel=[]; changed(true);
-}
-function delScreen(){ const s=curScreen(); if(!s) return; if(screens().length<=1){ toast('A layout needs at least one screen per orientation.'); return; }
-  if(items(s).length && !confirm(`Delete Screen ${scrIdx+1} and its ${items(s).length} widgets?`)) return;
-  pushUndo(); s.remove(); scrIdx=Math.max(0,scrIdx-1); sel=[]; changed(true); }
-function moveScreen(dir){ const sc=screens(); const j=scrIdx+dir; if(j<0||j>=sc.length) return; pushUndo(); if(dir>0) sc[j].after(sc[scrIdx]); else sc[j].before(sc[scrIdx]); scrIdx=j; changed(true); }
-
-/* images */
-function pickImage(cb){ const inp=$('#imgIn'); inp.value=''; inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; try{ const url=await addImageFile(f); cb&&cb(url); renderImages(); }catch(e){ toast('Could not read image: '+e.message); } }; inp.click(); }
+/* images: kept as data URLs under the path MDash uses inside the .mdash (images/<guid>.png) */
+function pickImage(cb){ const inp=$('#imgIn'); inp.value=''; inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; try{ const p=await addImageFile(f); cb&&cb(p); renderImages(); }catch(e){ toast('Could not read image: '+e.message); } }; inp.click(); }
 function addImageFile(file){
   return new Promise((res,rej)=>{
     const fr=new FileReader(); fr.onerror=()=>rej(fr.error);
     fr.onload=()=>{ const img=new Image(); img.onerror=()=>rej(new Error('unsupported image'));
       img.onload=()=>{ const max=1600; let w=img.naturalWidth||512, h=img.naturalHeight||512; const k=Math.min(1,max/Math.max(w,h));
         const cv=document.createElement('canvas'); cv.width=Math.round(w*k); cv.height=Math.round(h*k); cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-        const data=cv.toDataURL('image/png').split(',')[1];
-        let base=(file.name.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_-]+/g,'_')||'image').slice(0,40);
-        const used=new Set(elems(imagesEl(),'Image').map(i=>A(i,'Url'))); let url=IMG_PREFIX+base+'.png', n=2; while(used.has(url)) url=IMG_PREFIX+base+'_'+(n++)+'.png';
-        pushUndo(); const im=doc.createElement('Image'); im.setAttribute('Url',url); im.setAttribute('Data',data); imagesEl().append(im);
-        rebuildImgCache(); scheduleSave(); status('Added image '+imgLabel(url)); res(url); };
+        const p='images/'+uuid()+'.png'; doc.images[p]=cv.toDataURL('image/png');
+        scheduleSave(); status('Added image '+file.name); res(p); };
       img.src=fr.result; };
     fr.readAsDataURL(file);
   });
 }
-function removeImage(url){
-  const users=[...rootEl().getElementsByTagName('DashoItem'),...rootEl().getElementsByTagName('DashoScreen')].filter(e=>[...e.attributes].some(a=>a.value===url));
-  if(users.length && !confirm(`This image is used by ${users.length} widget(s)/screen(s). Remove it anyway?`)) return;
-  pushUndo(); for(const im of elems(imagesEl(),'Image')) if(A(im,'Url')===url) im.remove(); rebuildImgCache(); changed(true);
+function imageUsers(p){ const out=[]; for(const pg of doc.pages){ if(pg.BackgroundImagePath===p) out.push(pg); for(const w of pg.Widgets) if(JSON.stringify(w.Settings||{}).includes(p)) out.push(w); } return out; }
+function removeImage(p){
+  const n=imageUsers(p).length;
+  if(n && !confirm(`This image is used by ${n} widget(s)/page(s). Remove it anyway?`)) return;
+  pushUndo(); delete doc.images[p]; changed(true);
 }
 
 /* ====================================================================
-   Canvas interaction
+   .mdash files: a zip of layouts.json, widgets.json, themes.json, meta.json and images/
+   ==================================================================== */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+async function deflateRaw(b){ if(typeof CompressionStream==='undefined') return null; return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); }
+async function makeZip(files){   // files: [[name, Uint8Array]]
+  const te=new TextEncoder(), parts=[], cen=[]; let off=0;
+  const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)), dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  for(const [name,data] of files){
+    const nm=te.encode(name), crc=crc32(data); let body=data, method=0;
+    const z=await deflateRaw(data); if(z && z.length<data.length){ body=z; method=8; }
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,method,true); lh.setUint16(10,dt,true); lh.setUint16(12,dd,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,body.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(lh.buffer), nm, body);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(10,method,true); ch.setUint16(12,dt,true); ch.setUint16(14,dd,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,body.length,true); ch.setUint32(24,data.length,true); ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer), nm);
+    off+=30+nm.length+body.length;
+  }
+  const csize=cen.reduce((s,b)=>s+b.length,0);
+  const end=new DataView(new ArrayBuffer(22)); end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,csize,true); end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:'application/zip'});
+}
+// Newtonsoft (TypeNameHandling.Auto) needs "$type" as the first property of each object that has one.
+function typeFirst(o){
+  if(Array.isArray(o)) return o.map(typeFirst);
+  if(!o || typeof o!=='object') return o;
+  const out={}; if('$type' in o) out['$type']=o['$type'];
+  for(const k of Object.keys(o)) if(k!=='$type') out[k]=typeFirst(o[k]);
+  return out;
+}
+// Values MDash's importer chokes on (the whole file is rejected as "invalid or corrupted"):
+// negative …Argb colours (they're unsigned) and a null Style on settings where Style isn't nullable.
+function sanitizeSettings(s){
+  if(!s || typeof s!=='object') return;
+  for(const k of Object.keys(s)){ if(/Argb$/.test(k) && typeof s[k]==='number') s[k]=s[k]>>>0; }
+  if(s['$type']==='ClockSettings' && s.Style==null) delete s.Style;
+}
+function dataUrlBytes(u){ const b64=String(u).split(',')[1]||''; const s=atob(b64); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+async function exportMdash(){
+  if(!doc) return;
+  const name=($('#themeName').value||doc.name||'My Dash').trim(); doc.name=name;
+  for(const o of [0,1]){ const ps=pages(o); if(ps.length && !ps.some(p=>p.IsStartupPage)) ps[0].IsStartupPage=true; }
+  const used=new Set();
+  const layouts=doc.pages.map(p=>{ const o=p.Orientation|0; if(p.BackgroundImagePath) used.add(p.BackgroundImagePath);
+    return {Name:p.Name||'Page', Widgets:(p.Widgets||[]).map((w,i)=>{ const c=typeFirst(w); c.DisplayIndex=i; c.Orientation=o; c.Type=c.Type??wtOf(w).type; sanitizeSettings(c.Settings);
+        for(const v of Object.values(c.Settings||{})) if(typeof v==='string' && /^images\//.test(v)) used.add(v); return c; }),
+      Orientation:o, BackgroundImagePath:p.BackgroundImagePath||'', IsStartupPage:!!p.IsStartupPage, AutoSwitchRules:p.AutoSwitchRules||[], IsWatchPage:!!p.IsWatchPage}; });
+  const L=scrSize(0), P=scrSize(1);
+  const meta={BackgroundImagePath:'', PagesOnly:false, LandscapeWidth:r2(L.w), LandscapeHeight:r2(L.h), PortraitWidth:r2(P.w), PortraitHeight:r2(P.h)};
+  const te=new TextEncoder();
+  const files=[['layouts.json',te.encode(JSON.stringify(layouts,null,2))],['widgets.json',te.encode(JSON.stringify(typeFirst(doc.widgets||[])))],['themes.json',te.encode(JSON.stringify(typeFirst(doc.themes||[])))],['meta.json',te.encode(JSON.stringify(meta,null,2))]];
+  for(const p of used) if(doc.images[p]) files.push([p, dataUrlBytes(doc.images[p])]);
+  const missing=[...used].filter(p=>!doc.images[p]);
+  const blob=await makeZip(files);
+  const a=H('a',{href:URL.createObjectURL(blob), download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mdash'});
+  document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  scheduleSave();
+  toast(missing.length?`Saved ${a.download}, but ${missing.length} image(s) are missing from it.`:`Saved ${a.download}: copy it to your phone and import it in MDash (Settings → Advanced → Import).`);
+}
+async function openMdash(buf, fileName){
+  const z=zipIndex(buf);
+  const txt=async n=>{ const e=z[n]; return e?new TextDecoder().decode(await zipRead(buf,e)).replace(/^﻿/,''):null; };
+  const lj=await txt('layouts.json'); if(!lj) throw new Error('No layouts.json in '+fileName+': is it an MDash 2 export?');
+  const d={name:fileName.replace(/\.mdash$/i,'').replace(/[_]+/g,' '), pages:JSON.parse(lj), widgets:JSON.parse(await txt('widgets.json')||'[]'), themes:JSON.parse(await txt('themes.json')||'[]'), images:{}};
+  let meta=null; try{ meta=JSON.parse(await txt('meta.json')||'null'); }catch(e){}
+  for(const n of Object.keys(z)) if(/^images\/.+\.(png|jpe?g|webp|gif|bmp)$/i.test(n)){
+    const b=await zipRead(buf,z[n]); const ext=n.split('.').pop().toLowerCase(); const mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/'+ext;
+    let s=''; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null, b.subarray(i,i+0x8000)); d.images[n]=`data:${mime};base64,${btoa(s)}`; }
+  // Lay out on the same page size the file was made for, so widgets land where they were.
+  if(meta && meta.LandscapeWidth>0 && meta.PortraitWidth>0){
+    const fits=x=>{ const L=(()=>{ const prev=dev; dev=x; const r=scrSize(0); dev=prev; return r; })(); return Math.abs(L.w-meta.LandscapeWidth)<1.5 && Math.abs(L.h-meta.LandscapeHeight)<1.5; };
+    if(!fits(dev)){ const hit=DEVICES.find(x=>x.id!=='custom' && fits(x));
+      if(hit) dev=Object.assign({},hit);
+      else { const k=2.625, w=Math.round(meta.LandscapeWidth*k), h=Math.round((meta.LandscapeHeight+BAR_DP)*k); setCustomDevice(w,h,k); }
+      localStorage.setItem('mdash2.dev', JSON.stringify(dev)); $('#devSel').value=dev.id; }
+  }
+  loadDoc(d); scheduleSave();
+}
+
+/* ====================================================================
+   Canvas interaction (all in dp)
    ==================================================================== */
 const svg=$('#cv');
 function svgPt(e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -1393,23 +1659,23 @@ svg.addEventListener('pointerdown',(e)=>{
   if(!doc||e.button!==0) return; closePop();
   const p=svgPt(e); const hEl=e.target.closest('[data-h]'); const g=e.target.closest('[data-i]');
   if(hEl && sel.length===1){ startResize(hEl.getAttribute('data-h'),p); }
-  else if(g){ const i=+g.getAttribute('data-i'); if(e.shiftKey||e.ctrlKey){ toggleSel(i); selectionChanged(); if(!sel.includes(i)) return; } else if(!sel.includes(i)){ sel=[i]; selectionChanged(); } startMove(p, e.altKey); }
+  else if(g){ const i=+g.getAttribute('data-i'); if(e.shiftKey||e.ctrlKey){ toggleSel(i); selectionChanged(); if(!sel.includes(i)) return; } else if(!sel.includes(i)){ sel=[i]; selectionChanged(); } startMove(p); }
   else { if(!e.shiftKey){ sel=[]; selectionChanged(); } drag={mode:'marquee',p0:p,base:[...sel]}; }
   svg.setPointerCapture(e.pointerId);
 });
 svg.addEventListener('pointermove',(e)=>{ if(!drag) return; const p=svgPt(e);
   if(drag.mode==='move') doMove(p, e.shiftKey); else if(drag.mode==='resize') doResize(p, e.shiftKey); else if(drag.mode==='marquee') doMarquee(p); });
-svg.addEventListener('pointerup',(e)=>{ if(!drag) return; const d=drag; drag=null; clearGuides();
+svg.addEventListener('pointerup',()=>{ if(!drag) return; const d=drag; drag=null; clearGuides();
   if(d.mode==='move' && d.moved){ pushUndo(); d.rs.forEach(r=>writePos(r, r.x+d.dx, r.y+d.dy)); changed(); renderProps(); }
   else if(d.mode==='resize' && d.moved){ changed(); renderProps(); }
   else if(d.mode==='marquee'){ const m=$('#marq'); if(m) m.remove(); selectionChanged(); }
   else drawOverlay();
 });
-svg.addEventListener('dblclick',(e)=>{ const g=e.target.closest('[data-i]'); if(!g) return; const el=items()[+g.getAttribute('data-i')]; if(el&&has(el,'SelectedVehicleParamater')){ const b=$('#props .chbtn'); if(b) b.click(); } });
+svg.addEventListener('dblclick',(e)=>{ const g=e.target.closest('[data-i]'); if(!g) return; const b=$('#props .chbtn'); if(b) b.click(); });
 function startMove(p){ const rs=rects(); drag={mode:'move',p0:p,rs,dx:0,dy:0,moved:false,
   bb:{x:Math.min(...rs.map(r=>r.x)),y:Math.min(...rs.map(r=>r.y)),r:Math.max(...rs.map(r=>r.x+r.w)),b:Math.max(...rs.map(r=>r.y+r.h))}}; }
-function snapTargets(exclude){ const {w,h}=scrSize(); const xs=[0,w/2,w], ys=[0,h/2,h]; const its=items();
-  its.forEach((el,i)=>{ if(exclude.includes(i)) return; const r=itemRect(el,w,h); xs.push(r.x,r.x+r.w/2,r.x+r.w); ys.push(r.y,r.y+r.h/2,r.y+r.h); }); return {xs,ys}; }
+function snapTargets(exclude){ const {w,h}=scrSize(); const xs=[0,w/2,w], ys=[0,h/2,h];
+  items().forEach((el,i)=>{ if(exclude.includes(i)) return; const r=itemRect(el); xs.push(r.x,r.x+r.w/2,r.x+r.w); ys.push(r.y,r.y+r.h/2,r.y+r.h); }); return {xs,ys}; }
 function doMove(p, noSnap){
   let dx=p.x-drag.p0.x, dy=p.y-drag.p0.y;
   if(!drag.moved && Math.hypot(dx,dy)*view.k<3) return; drag.moved=true;
@@ -1420,34 +1686,32 @@ function doMove(p, noSnap){
     const bx=cand([b.x+dx,(b.x+b.r)/2+dx,b.r+dx],t.xs), by=cand([b.y+dy,(b.y+b.b)/2+dy,b.b+dy],t.ys);
     if(bx){ dx+=bx.d; guides.push(['x',bx.at]); } if(by){ dy+=by.d; guides.push(['y',by.at]); }
   }
+  if(!noSnap && !guides.length){ dx=Math.round(drag.bb.x+dx)-drag.bb.x; dy=Math.round(drag.bb.y+dy)-drag.bb.y; }   // whole dp
   drag.dx=dx; drag.dy=dy;
-  const layer=$('#items'); const {w,h}=scrSize();
-  for(const r of drag.rs){ const g=layer.querySelector(`[data-i="${r.i}"]`); if(!g) continue; const ang=+A(r.el,'PositionAngle')||0;
-    g.setAttribute('transform',`translate(${r.x+dx},${r.y+dy})`+(ang?` rotate(${ang},${r.w/2},${r.h/2})`:'')); }
-  const ov=$('#overlay'); ov.setAttribute('transform',`translate(${dx},${dy})`);
+  const layer=$('#items');
+  for(const r of drag.rs){ const g=layer.querySelector(`[data-i="${r.i}"]`); if(g) g.setAttribute('transform',`translate(${r.x+dx},${r.y+dy})`); }
+  $('#overlay').setAttribute('transform',`translate(${dx},${dy})`);
   showGuides(guides);
-  $('#selInfo').textContent=`x ${fmt((drag.bb.x+dx)/dev.d)} · y ${fmt((drag.bb.y+dy)/dev.d)} dp`;
+  $('#selInfo').textContent=`x ${fmt(drag.bb.x+dx)} · y ${fmt(drag.bb.y+dy)} dp`;
 }
-function startResize(hd,p){ const r=rects()[0]; drag={mode:'resize',hd,p0:p,r,moved:false,square:[7,9].includes(typeOf(r.el))}; }
+function startResize(hd,p){ const r=rects()[0]; drag={mode:'resize',hd,p0:p,r,moved:false,square:!!wtOf(r.el).round}; }
 function doResize(p, keepAspect){
-  const d=drag, r=d.r; let dx=p.x-d.p0.x, dy=p.y-d.p0.y;
-  const ang=(+A(r.el,'PositionAngle')||0)*Math.PI/180; if(ang){ const c=Math.cos(-ang), s=Math.sin(-ang); [dx,dy]=[dx*c-dy*s, dx*s+dy*c]; }
+  const d=drag, r=d.r; const dx=p.x-d.p0.x, dy=p.y-d.p0.y;
   if(!d.moved){ if(Math.hypot(dx,dy)*view.k<2) return; pushUndo(); d.moved=true; }
-  let x=r.x,y=r.y,w=r.w,h=r.h; const hd=d.hd; const min=4*dev.d;
+  let x=r.x,y=r.y,w=r.w,h=r.h; const hd=d.hd; const min=10;
   if(hd.includes('e')) w=Math.max(min,r.w+dx); if(hd.includes('s')) h=Math.max(min,r.h+dy);
-  if(hd.includes('w')){ w=Math.max(min,r.w-dx); x=r.x+r.w-w; } if(hd.includes('n')){ h=Math.max(min,r.h-dy); y=r.y+r.h-h; }
-  if(d.square!==keepAspect){ const ar=r.w/r.h; if(hd==='n'||hd==='s') w=h*ar; else if(hd==='e'||hd==='w') h=w/ar; else { if(w/ar>h) h=w/ar; else w=h*ar; } if(hd.includes('w')) x=r.x+r.w-w; if(hd.includes('n')) y=r.y+r.h-h; }
-  const g8=snapOn?dev.d*2:0; if(g8){ w=Math.round(w/g8)*g8||w; h=d.square!==keepAspect? w*(r.h/r.w) : (Math.round(h/g8)*g8||h); }
-  const {w:sw,h:sh}=scrSize();
-  setLenPx(r.el,'SizeW',w,sw,sh,'x'); setLenPx(r.el,'SizeH',h,sw,sh,'y'); writePos(r,x,y);
-  const layer=$('#items'); const old=layer.querySelector(`[data-i="${sel[0]}"]`); const defs=$('#cv defs');
-  const ng=drawItem(r.el,sw,sh,defs,sel[0]); if(old) old.replaceWith(ng); drawOverlay();
+  if(hd.includes('w')){ w=Math.max(min,r.w-dx); } if(hd.includes('n')){ h=Math.max(min,r.h-dy); }
+  if(snapOn){ w=Math.round(w); h=Math.round(h); }
+  if(d.square!==keepAspect){ const ar=r.w/r.h; if(hd==='n'||hd==='s') w=h*ar; else if(hd==='e'||hd==='w') h=w/ar; else { if(w/ar>h) h=w/ar; else w=h*ar; } }
+  if(hd.includes('w')) x=r.x+r.w-w; if(hd.includes('n')) y=r.y+r.h-h;
+  setRect(r.el, x, y, w, h);
+  const layer=$('#items'); const old=layer.querySelector(`[data-i="${sel[0]}"]`); const ng=drawItem(r.el, sel[0]); if(old) old.replaceWith(ng); drawOverlay();
 }
 function doMarquee(p){
   const x=Math.min(p.x,drag.p0.x), y=Math.min(p.y,drag.p0.y), w=Math.abs(p.x-drag.p0.x), h=Math.abs(p.y-drag.p0.y);
   let m=$('#marq'); if(!m){ m=S('rect',{id:'marq',fill:'rgba(63,167,255,.12)',stroke:'#3fa7ff','stroke-width':1/view.k,'stroke-dasharray':`${4/view.k} ${3/view.k}`}); $('#guides').append(m); }
   m.setAttribute('x',x); m.setAttribute('y',y); m.setAttribute('width',w); m.setAttribute('height',h);
-  const {w:sw,h:sh}=scrSize(); const hit=[]; items().forEach((el,i)=>{ const r=itemRect(el,sw,sh); if(r.x<x+w && r.x+r.w>x && r.y<y+h && r.y+r.h>y) hit.push(i); });
+  const hit=[]; items().forEach((el,i)=>{ const r=itemRect(el); if(r.x<x+w && r.x+r.w>x && r.y<y+h && r.y+r.h>y) hit.push(i); });
   sel=[...new Set([...drag.base,...hit])]; drawOverlay();
 }
 function showGuides(gs){ const G=$('#guides'); [...G.querySelectorAll('.gl')].forEach(n=>n.remove()); const {w,h}=scrSize();
@@ -1459,7 +1723,7 @@ let nudgeT=null;
 document.addEventListener('keydown',(e)=>{
   const tag=(e.target.tagName||'').toLowerCase(); const typing=tag==='input'||tag==='select'||tag==='textarea';
   const mod=e.ctrlKey||e.metaKey;
-  if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); exportMecu(); return; }
+  if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); exportMdash(); return; }
   if(mod && e.key.toLowerCase()==='o'){ e.preventDefault(); $('#openBtn').click(); return; }
   if(typing) return;
   if(e.code==='Space' && SIM.open){ e.preventDefault(); SIM.thrHold=true; return; }
@@ -1473,30 +1737,30 @@ document.addEventListener('keydown',(e)=>{
   if(e.key==='Escape'){ sel=[]; selectionChanged(); return; }
   const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   if(arrows[e.key] && sel.length){ e.preventDefault(); if(!nudgeT) pushUndo(); clearTimeout(nudgeT); nudgeT=setTimeout(()=>{nudgeT=null;},700);
-    const st=(e.shiftKey?10:1)*dev.d; const [ax,ay]=arrows[e.key]; for(const r of rects()) writePos(r,r.x+ax*st,r.y+ay*st); changed(); drawOverlay(); renderProps(); }
+    const st=e.shiftKey?10:1; const [ax,ay]=arrows[e.key]; for(const r of rects()) writePos(r,r.x+ax*st,r.y+ay*st); changed(); drawOverlay(); renderProps(); }
 });
 
 /* ====================================================================
    Toolbar wiring
    ==================================================================== */
 function status(t){ $('#status').textContent=t; }
-let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',3800); status(t); }
+let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',4500); status(t); }
 function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; const b=H('div',{class:'btns'}); for(const [lab,fn,primary] of buttons) b.append(H('button',{class:primary?'primary':'',onclick:()=>{ if(fn&&fn()===false) return; $('#modal').classList.remove('show'); }},lab)); box.append(b); $('#modal').classList.add('show'); }
 
 (function initToolbar(){
   const ns=$('#newSel'); fillNewSel();
   $('#apkBtn').addEventListener('click',()=>{ const f=$('#apkIn'); f.value=''; f.click(); });
   $('#apkIn').addEventListener('change',()=>{ const f=$('#apkIn').files[0]; if(f) importMdashFile(f); });
-  ns.addEventListener('change',()=>{ const v=ns.value; ns.value=''; if(!v) return; if(doc && undoStack.length && !confirm('Start a new layout? Unsaved changes in the current one will be lost (download it first with Save .mecu).')) return; newFromTemplate(v); });
+  ns.addEventListener('change',()=>{ const v=ns.value; ns.value=''; if(!v) return; if(doc && undoStack.length && !confirm('Start a new layout? Unsaved changes in the current one will be lost (download it first with Save .mdash).')) return; newDoc(v); });
   $('#openBtn').addEventListener('click',()=>{ const f=$('#fileIn'); f.value=''; f.click(); });
   $('#fileIn').addEventListener('change',()=>{ const f=$('#fileIn').files[0]; if(f) openFile(f); });
-  $('#saveBtn').addEventListener('click',exportMecu);
+  $('#saveBtn').addEventListener('click',exportMdash);
   $('#tuneBtn').addEventListener('click',(e)=>{ if(e.shiftKey && TUNE){ applyTune(null); localStorage.removeItem('mecu.tune'); renderAll(); toast('Tune names removed'); return; } const f=$('#tuneIn'); f.value=''; f.click(); });
   $('#tuneIn').addEventListener('change',()=>{ const f=$('#tuneIn').files[0]; if(f) importTuneFile(f); });
-  $('#themeName').addEventListener('change',()=>{ pushUndo(); rootEl().setAttribute('Name',$('#themeName').value.trim()||'My Dash'); scheduleSave(); });
-  for(const b of $('#orientSeg').children) b.addEventListener('click',()=>{ orient=b.dataset.o; scrIdx=0; sel=[]; previewState={}; renderAll(); });
+  $('#themeName').addEventListener('change',()=>{ if(!doc) return; pushUndo(); doc.name=$('#themeName').value.trim()||'My Dash'; scheduleSave(); });
+  for(const b of $('#orientSeg').children) b.addEventListener('click',()=>{ orient=+b.dataset.o; scrIdx=0; sel=[]; renderAll(); });
   const ds=$('#devSel'); for(const d of DEVICES) ds.append(H('option',{value:d.id},d.name));
-  ds.addEventListener('change',()=>{ const d=DEVICES.find(x=>x.id===ds.value); if(d.id==='custom'){ customDevice(); return; } dev=Object.assign({},d); localStorage.setItem('mecu.dev',JSON.stringify(dev)); renderAll(); });
+  ds.addEventListener('change',()=>{ const d=DEVICES.find(x=>x.id===ds.value); if(d.id==='custom'){ customDevice(); return; } dev=Object.assign({},d); localStorage.setItem('mdash2.dev',JSON.stringify(dev)); renderAll(); });
   $('#prevVal').addEventListener('input',()=>{ preview=$('#prevVal').value/100; renderCanvas(); });
   $('#snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; $('#snapBtn').classList.toggle('on',snapOn); status(snapOn?'Snapping on':'Snapping off (hold Shift while dragging to bypass temporarily)'); });
   $('#undoBtn').addEventListener('click',undo); $('#redoBtn').addEventListener('click',redo);
@@ -1510,55 +1774,61 @@ function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; con
   for(const f of Object.keys(SIM.faults)) $('#simF_'+f).addEventListener('click',()=>{ SIM.faults[f]=!SIM.faults[f]; simUI(); });
   $('#simFast').addEventListener('click',()=>{ SIM.fast=!SIM.fast; simUI(); });
   document.addEventListener('keyup',e=>{ if(e.code==='Space') SIM.thrHold=false; });
-  $('#scrAdd').addEventListener('click',()=>addScreen(false)); $('#scrDup').addEventListener('click',()=>addScreen(true));
-  $('#scrDel').addEventListener('click',delScreen); $('#scrUp').addEventListener('click',()=>moveScreen(-1)); $('#scrDown').addEventListener('click',()=>moveScreen(1));
+  $('#scrAdd').addEventListener('click',()=>addPage(false)); $('#scrDup').addEventListener('click',()=>addPage(true));
+  $('#scrDel').addEventListener('click',delPage); $('#scrUp').addEventListener('click',()=>movePage(-1)); $('#scrDown').addEventListener('click',()=>movePage(1));
   $('#zUp').addEventListener('click',()=>zMove(1)); $('#zDown').addEventListener('click',()=>zMove(-1));
   $('#imgAdd').addEventListener('click',()=>pickImage(()=>{}));
   window.addEventListener('resize',()=>{ if(doc){ sizeCanvas(); drawOverlay(); } });
   document.addEventListener('dragover',e=>e.preventDefault());
-  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)) importMdashFile(f); else if(/\.(mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
+  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)) importMdashFile(f); else if(/\.(mdash|mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
   $('#modal').addEventListener('pointerdown',e=>{ if(e.target.id==='modal') $('#modal').classList.remove('show'); });
 })();
 function fillNewSel(){ const ns=$('#newSel'); while(ns.options.length>1) ns.remove(1);
-  ns.append(H('option',{value:'__blank'},'Blank layout'));
-  for(const n of Object.keys(DATA.themes).sort()) ns.append(H('option',{value:n},'Template: '+n)); }
+  ns.append(H('option',{value:'blank'},'Blank layout'), H('option',{value:'street'},'Street starter'), H('option',{value:'all'},'One of every widget')); }
+function setCustomDevice(w,h,d){ dev={id:'custom',name:'Custom',w,h,d}; const c=DEVICES.find(x=>x.id==='custom'); Object.assign(c,{w,h,d,name:`Custom — ${w}×${h} @${d}x`}); $('#devSel').options[DEVICES.indexOf(c)].text=c.name; $('#devSel').value='custom'; }
 function customDevice(){
   modal(`<h2>Custom screen</h2><p>Enter the phone or tablet's screen resolution in pixels and its density (dp scale). You can find these with an app such as "Device Info" (density = dpi ÷ 160).</p>
    <div class="grid2"><label class="hint">Width px<input type="number" id="cdW" value="${dev.w}"></label><label class="hint">Height px<input type="number" id="cdH" value="${dev.h}"></label>
    <label class="hint">Density (e.g. 2.75)<input type="number" id="cdD" step="0.025" value="${dev.d}"></label></div>`,
-   [['Cancel',()=>{ $('#devSel').value=dev.id; }],['Apply',()=>{ const w=+$('#cdW').value,h=+$('#cdH').value,d=+$('#cdD').value; if(!(w>100&&h>100&&d>0.3)){ toast('Enter a valid size and density.'); return false; } dev={id:'custom',name:'Custom',w,h,d}; const c=DEVICES.find(x=>x.id==='custom'); Object.assign(c,{w,h,d,name:`Custom — ${w}×${h} @${d}x`}); $('#devSel').options[DEVICES.indexOf(c)].text=c.name; $('#devSel').value='custom'; localStorage.setItem('mecu.dev',JSON.stringify(dev)); renderAll(); },true]]);
+   [['Cancel',()=>{ $('#devSel').value=dev.id; }],['Apply',()=>{ const w=+$('#cdW').value,h=+$('#cdH').value,d=+$('#cdD').value; if(!(w>100&&h>100&&d>0.3)){ toast('Enter a valid size and density.'); return false; } setCustomDevice(w,h,d); localStorage.setItem('mdash2.dev',JSON.stringify(dev)); renderAll(); },true]]);
 }
-function openFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ loadDoc(String(fr.result)); scheduleSave(); toast('Opened '+f.name); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
+async function openFile(f){
+  try{
+    if(/\.(mecu|xml)$/i.test(f.name)){ toast('That is an MDash 1 (.mecu) layout. This editor makes MDash 2 layouts (.mdash): import the .mecu in MDash itself, then export it as .mdash.'); return; }
+    await openMdash(await f.arrayBuffer(), f.name); toast('Opened '+f.name);
+  }catch(e){ console.error(e); toast(e.message||String(e)); }
+}
 function showHelp(){
   modal(`<h2>How this works</h2>
-  <p>Build your dashboard here, click <b>Save .mecu</b>, copy the file to your phone, then import it in MDash's <b>new dashboard</b> (currently in beta): tap the gear icon, then <b>Import from file</b>, then pick it under <b>Themes</b>. MDash's classic grid screen uses a different file format and can't read these files. You don't need the ECU connected to import or look at a layout.</p>
-  <p><b>Canvas:</b> click to select · Shift-click or drag a box for several · drag to move (pink guides snap to edges and centres, hold Shift to skip snapping) · handles resize (gauges stay round, Shift toggles) · double-click a widget to choose its channel.</p>
-  <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1dp (Shift = 10dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across screens) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
-  <p><b>MDash data:</b> the channel list and built-in templates come from your own copy of the MDash Android app. Click <b>Load MDash APK</b> (or drop the .apk on the page) once, and again whenever MDash updates.</p>
-  <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top, and labels preview with your names and units. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
-  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. Common channels (RPM, temperatures, pressures, lambda, speed, gear…) and tune names such as "Fuel press" are simulated; anything else keeps the Preview slider's value. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules (output logic is an approximation of MTune's).</p>
-  <p><b>Sizes:</b> each value keeps its unit. dp scales with screen density; %W/%H scale with the screen (or with the widget, for parts inside it). Pick the device that matches your phone so the preview is to scale.</p>
-  <p><b>Preview:</b> the canvas draws gauges from the same settings MDash uses, but it's an approximation: check the result on the phone. "MDash image" boxes are pictures built into the app that the editor can't show.</p>
-  <p class="hint">Your work autosaves in this browser. Use Save .mecu to keep a real copy.</p>`, [['Got it',null,true]]);
+  <p>Build your dashboard here, click <b>Save .mdash</b>, copy the file to your phone, then in <b>MDash 2</b> open <b>Settings → Advanced → Import</b> and pick it. Importing replaces the pages on the phone, so export your current layout first if you want to keep it. You don't need the ECU connected.</p>
+  <p><b>Pages:</b> landscape and portrait pages are separate; MDash shows the set that matches how you hold the phone. ★ marks the page MDash opens on. With nothing selected, the right panel edits the page (name, background) and can copy it to the other orientation.</p>
+  <p><b>Canvas:</b> click to select · Shift-click or drag a box for several · drag to move (pink guides snap to edges and centres, hold Shift to skip snapping) · handles resize (round gauges stay square, Shift toggles) · double-click a widget to choose its channel. Sizes and positions are in dp, the units MDash uses.</p>
+  <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1 dp (Shift = 10 dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across pages) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
+  <p><b>Channels:</b> click <b>Load MDash APK</b> (or drop the .apk on the page) once to get MDash's channel names and units. Without it channels show as numbers, but layouts still work.</p>
+  <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
+  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules.</p>
+  <p><b>Screen size:</b> pick the device that matches your phone. MDash rescales a layout made for another size, so it still works, but matching sizes keeps it exact.</p>
+  <p><b>Preview:</b> widgets are drawn to look like MDash 2's, but it's an approximation: check the result on the phone.</p>
+  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Got it',null,true]]);
 }
 
 /* ====================================================================
    Boot
    ==================================================================== */
 (async function boot(){
-  if(!hasMdashData()){ try{ const d=await idbGet('mdash'); if(d&&d.channels&&d.channels.length){ setData(d); fillNewSel(); } }catch(e){ console.warn(e); } }
+  if(!hasMdashData()){ try{ const d=await idbGet('mdash'); if(d&&d.channels&&d.channels.length) setData(d); }catch(e){ console.warn(e); } }
   updateApkBtn();
-  try{ const sd=JSON.parse(localStorage.getItem('mecu.dev')||'null'); if(sd&&sd.w){ dev=sd; if(sd.id==='custom'){ const c=DEVICES.find(x=>x.id==='custom'); Object.assign(c,{w:sd.w,h:sd.h,d:sd.d,name:`Custom — ${sd.w}×${sd.h} @${sd.d}x`}); $('#devSel').options[DEVICES.indexOf(c)].text=c.name; } } }catch(e){}
-  $('#devSel').value=dev.id||'p20';
+  try{ const sd=JSON.parse(localStorage.getItem('mdash2.dev')||'null'); if(sd&&sd.w){ if(sd.id==='custom') setCustomDevice(sd.w,sd.h,sd.d); else dev=sd; } }catch(e){}
+  $('#devSel').value=dev.id||'p420';
   try{ const t=JSON.parse(localStorage.getItem('mecu.tune')||'null'); if(t&&t.map) applyTune(t); else updateTuneChip(); }catch(e){ updateTuneChip(); }
-  const saved=localStorage.getItem('mecu.autosave');
-  let meta={}; try{ meta=JSON.parse(localStorage.getItem('mecu.autosave.meta')||'{}'); }catch(e){}
+  const saved=localStorage.getItem('mdash2.autosave');
+  let meta={}; try{ meta=JSON.parse(localStorage.getItem('mdash2.autosave.meta')||'{}'); }catch(e){}
   try{
-    if(saved){ loadDoc(saved,{orient:meta.orient,scrIdx:meta.scrIdx}); status('Restored your last session (autosave)'); }
-    else if(DATA.themes['Theme 1']){ newFromTemplate('Theme 1'); undoStack.length=0; updateUndoBtns(); showHelp(); }
-  }catch(e){ console.error(e); if(DATA.themes['Theme 1']) newFromTemplate('Theme 1'); }
-  if(!hasMdashData() && !saved) showWelcome();
-  window.__mecu={ get doc(){return doc;}, loadDoc, snapshot, exportString:()=>new XMLSerializer().serializeToString(doc), get DATA(){return DATA;}, readMdashApk };
+    if(saved){ loadDoc(JSON.parse(saved),{orient:meta.orient,scrIdx:meta.scrIdx}); status('Restored your last session (autosave)'); }
+    else { newDoc('street'); undoStack.length=0; updateUndoBtns(); }
+  }catch(e){ console.error(e); newDoc('street'); }
+  if(!saved){ if(hasMdashData()) showHelp(); else showWelcome(); }
+  window.__mecu={ get doc(){return doc;}, loadDoc, newDoc, exportMdash, openMdash, makeZip, typeFirst, get DATA(){return DATA;}, readMdashApk, scrSize };
 })();
 </script>
 </body>

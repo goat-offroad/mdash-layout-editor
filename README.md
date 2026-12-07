@@ -1,41 +1,44 @@
 # MDash Layout Editor
 
-A drag-and-drop dashboard designer for **MDash**, the phone app for MaxxECU engine management systems. You design layouts on your computer, save them as a `.mecu` file, and import that file in MDash.
+A drag-and-drop dashboard designer for **MDash 2**, the phone app for MaxxECU engine management systems. You design layouts on your computer, save them as a `.mdash` file, and import that file in MDash.
 
-> **Needs MDash's new dashboard (in beta).** The layouts this editor makes are for the new, theme-based MDash dashboard that MaxxECU has in beta. MDash's classic grid screen uses a different file format and won't import them. In the public MDash 1.78, the new dashboard is hidden and not finished: it can import a layout, but crashes when you try to apply it. Use the MDash beta.
+> **Made for MDash 2.0** (in beta at the time of writing). MDash 2 has its own on-phone editor; this one is for when you'd rather lay out a dash with a mouse on a big screen. Layouts for the old MDash 1.x (`.mecu`) are a different format: MDash 2 can import those itself.
 
-> **Not affiliated with MaxxECU.** This is a community tool. It reads and writes MDash's own layout format, but MaxxECU doesn't make or support it. Use it at your own risk and check every layout on your phone before you rely on it.
+> **Not affiliated with MaxxECU.** This is a community tool. It reads and writes MDash 2's own export format, but MaxxECU doesn't make or support it. Use it at your own risk and check every layout on your phone before you rely on it.
 
 **Use it in your browser: `https://<your-username>.github.io/mdash-layout-editor/`** *(replace this once GitHub Pages is on)*
 
 ## What it does
 
-- Draws every MDash widget type: circular and linear gauges, labels, switches, images, state images, buttons and clocks. The preview is to scale for your phone or tablet.
+- Has all of MDash 2's widget types: text, analog, half, small and twin gauges, bar, deviation bar, liquid gauge, shift light, warning light, indicator, value → text, value table, switch, clock, scatter plot, GPS track and image. Each is drawn to look like it does in MDash, to scale for your phone or tablet.
 - Lets you drag widgets, with snap guides, resize handles, multi-select, and align and distribute tools. Undo and redo are included.
-- Has a channel picker with search across all of MDash's ECU channels. You can also make widgets change on conditions, e.g. turn red when oil pressure is below 1.5 bar.
+- Edits each widget's settings: scale, ticks and angles, colour zones, warning-light conditions (A/B/C with and/or), value-to-text mappings, value-table rows, shift-light zones, colours, images and shadows. Anything it has no field for can be edited as JSON.
+- Has a channel picker with search across all of MDash's ECU channels.
 - **Your car's own names:** load your MTune file (`.MaxxECU-save`), and the picker lists your inputs and outputs by the names you gave them in the tune, e.g. "OilFan" instead of "GPO out 25".
 - **Run mode:** a simulated engine brings the dash to life before it ever goes in the car. You can turn the key, start the engine, blip the throttle, or let the drive cycle launch through the gears. Fault buttons (overheat, low oil pressure, lean) let you check that your warning lights trigger. With your tune loaded, the simulator copies its rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules, so the outputs and warnings switch where your ECU would switch them.
-- Has landscape and portrait screens, several screens per layout, and custom images.
-- Opens and edits layouts you've exported from MDash. Attributes the editor doesn't know about are kept exactly as they were.
+- Has landscape and portrait pages, several pages per layout, a startup page, page backgrounds, custom images, and "copy this page to the other orientation".
+- Opens `.mdash` files exported from MDash 2, so you can tidy up a layout you started on the phone.
 - Autosaves in your browser. Nothing is uploaded anywhere: all files are read on your own computer.
 
 ## Getting started
 
 1. Open the editor. It's a single HTML file, so you can use the GitHub Pages link above or download `index.html` and open it in Chrome or Edge.
-2. **Load the MDash APK.** The editor doesn't include any of MaxxECU's files. It reads the ECU channel list and MDash's built-in templates from your own copy of the MDash Android app (the `.apk` file). You only need to do this once per browser; do it again when MDash updates.
+2. **Load the MDash APK** (optional but recommended). The editor doesn't include any of MaxxECU's files, so it reads the ECU channel names and units from your own copy of the MDash Android app (the `.apk` file). You only need to do this once per browser; do it again when MDash updates. Without it, channels show as numbers.
 3. Optional: click **Import tune** and pick your `.MaxxECU-save` file, so the channels show your car's names.
-4. Start from a template or a blank layout, design it, and click **Save .mecu**.
-5. Copy the `.mecu` file to your phone. In the MDash beta's new dashboard, tap the gear icon, then **Import from file**, then pick your layout under **Themes**.
+4. Pick your phone's screen size, start from the Street starter or a blank layout, design it, and click **Save .mdash**.
+5. Copy the `.mdash` file to your phone. In MDash 2, open the menu, then **App settings**, and under **Backup → Export / Import** tap **Import** and pick the file. Then close and reopen settings.
+
+**Importing replaces the layouts on the phone.** Tap **Export** first if you want to keep what's there.
 
 ## How it works
 
-It's one self-contained file (`index.html`): vanilla JavaScript and SVG, with no build step and no dependencies. The `.mecu` format is described in [docs/mecu-format.md](docs/mecu-format.md).
+It's one self-contained file (`index.html`): vanilla JavaScript and SVG, with no build step and no dependencies. The `.mdash` format is described in [docs/mdash-format.md](docs/mdash-format.md).
 
 ## Contributing
 
-Bug reports and layouts that don't import properly are very welcome: open an issue, and attach the `.mecu` if you can. **Please don't attach your tune file**: it contains your ECU's serial number.
+Bug reports and layouts that don't import properly are very welcome: open an issue, and attach the `.mdash` if you can. **Please don't attach your tune file**: it contains your ECU's serial number.
 
-Pull requests are welcome too. Please don't commit any files from the MDash app or MTune: no APKs, no extracted themes or channel lists, and no images from the app.
+Pull requests are welcome too. Please don't commit any files from the MDash app or MTune: no APKs, no extracted channel lists, and no images from the app.
 
 ## License
 
