@@ -2,6 +2,15 @@
 
 MDash imports and exports layouts as `.mecu` files. These notes come from studying how the app reads and writes them. They aren't official, so corrections are welcome.
 
+## Two formats with the same extension
+
+MDash uses `.mecu` for two different things:
+
+- **The classic grid screen** (Setup → Layout Settings → Import/Export) writes **JSON**: settings plus `GUIItems`, where each widget is a JSON line holding `ItemIndex` (the channel), `GridPos` and `GridSize`.
+- **The new theme-based dashboard** (in beta) uses the **XML** format described below. This editor writes that format.
+
+Each screen rejects the other's files. In MDash 1.78 the new dashboard is hidden: tap the "Main Settings" heading on the Setup tab 10 times. It imports XML layouts, but pressing Save in its settings crashes the app, so a layout can't be applied in that version.
+
 ## Structure
 
 A `.mecu` file is XML:

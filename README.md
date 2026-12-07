@@ -2,6 +2,8 @@
 
 A drag-and-drop dashboard designer for **MDash**, the phone app for MaxxECU engine management systems. You design layouts on your computer, save them as a `.mecu` file, and import that file in MDash.
 
+> **Needs MDash's new dashboard (in beta).** The layouts this editor makes are for the new, theme-based MDash dashboard that MaxxECU has in beta. MDash's classic grid screen uses a different file format and won't import them. In the public MDash 1.78, the new dashboard is hidden and not finished: it can import a layout, but crashes when you try to apply it. Use the MDash beta.
+
 > **Not affiliated with MaxxECU.** This is a community tool. It reads and writes MDash's own layout format, but MaxxECU doesn't make or support it. Use it at your own risk and check every layout on your phone before you rely on it.
 
 **Use it in your browser: `https://<your-username>.github.io/mdash-layout-editor/`** *(replace this once GitHub Pages is on)*
@@ -23,7 +25,7 @@ A drag-and-drop dashboard designer for **MDash**, the phone app for MaxxECU engi
 2. **Load the MDash APK.** The editor doesn't include any of MaxxECU's files. It reads the ECU channel list and MDash's built-in templates from your own copy of the MDash Android app (the `.apk` file). You only need to do this once per browser; do it again when MDash updates.
 3. Optional: click **Import tune** and pick your `.MaxxECU-save` file, so the channels show your car's names.
 4. Start from a template or a blank layout, design it, and click **Save .mecu**.
-5. Copy the `.mecu` file to your phone. In MDash, import it from the layout settings.
+5. Copy the `.mecu` file to your phone. In the MDash beta's new dashboard, tap the gear icon, then **Import from file**, then pick your layout under **Themes**.
 
 ## How it works
 

@@ -1295,7 +1295,7 @@ function exportMecu(){
   const blob=new Blob([xml],{type:'text/xml'});
   const a=H('a',{href:URL.createObjectURL(blob),download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mecu'});
   document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
-  scheduleSave(); toast('Saved '+a.download+' — copy it to your phone and import it in MDash.');
+  scheduleSave(); toast('Saved '+a.download+' — copy it to your phone and import it in MDash\'s new (beta) dashboard.');
 }
 function addItem(def){
   if(!curScreen()){ toast('Add a screen first.'); return; }
@@ -1531,7 +1531,7 @@ function customDevice(){
 function openFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ loadDoc(String(fr.result)); scheduleSave(); toast('Opened '+f.name); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
 function showHelp(){
   modal(`<h2>How this works</h2>
-  <p>Build your dashboard here, click <b>Save .mecu</b>, copy the file to your phone, then import it in MDash from its layout settings. You don't need the ECU connected to import or look at a layout.</p>
+  <p>Build your dashboard here, click <b>Save .mecu</b>, copy the file to your phone, then import it in MDash's <b>new dashboard</b> (currently in beta): tap the gear icon, then <b>Import from file</b>, then pick it under <b>Themes</b>. MDash's classic grid screen uses a different file format and can't read these files. You don't need the ECU connected to import or look at a layout.</p>
   <p><b>Canvas:</b> click to select · Shift-click or drag a box for several · drag to move (pink guides snap to edges and centres, hold Shift to skip snapping) · handles resize (gauges stay round, Shift toggles) · double-click a widget to choose its channel.</p>
   <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1dp (Shift = 10dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across screens) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
   <p><b>MDash data:</b> the channel list and built-in templates come from your own copy of the MDash Android app. Click <b>Load MDash APK</b> (or drop the .apk on the page) once, and again whenever MDash updates.</p>
