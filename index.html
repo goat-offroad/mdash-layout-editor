@@ -271,7 +271,7 @@ footer .grow{flex:1}
         <div class="simrow">
           <button id="simKey" title="Ignition on/off">Key</button>
           <button id="simStart" class="primary">Start engine</button>
-          <button id="simAuto" title="Drive automatically: launch, run through the gears, cruise, brake, repeat">Drive cycle</button>
+          <button id="simAuto" title="Drive automatically: launch, run up through every gear, cruise, then brake down through each gear to neutral, and repeat">Drive cycle</button>
           <label title="Throttle (or hold Space to rev)">Throttle <input type="range" id="simThr" min="0" max="100" value="0"></label>
           <button id="simRev" title="Hold to floor it (or hold Space)">Hold to rev</button>
           <span class="sep"></span>
@@ -793,23 +793,29 @@ function simStep(dt){
   let thr=S.thrHold?100:S.thrUser, brake=0;
   if(S.auto && S.mode==='running'){
     S.phaseT+=dt;
-    const PH=[ // [throttle, condition to move on]
+    const top=P.gears; if(s.gear===top) S.topT=(S.topT||0)+dt; else S.topT=0;
+    const PH=[ // [throttle, condition to move on, brake 0–1]
       ()=>[0, S.phaseT>3],                         // idle in neutral
-      ()=>[100, s.gear>=Math.min(4,P.gears) && s.rpm>=P.up[s.gear-1]-60],   // launch and pull through the gears
-      ()=>[38, S.phaseT>8],                        // cruise
-      ()=>[0, s.speed<55],                         // lift off, engine braking
-      ()=>[0, s.speed<0.5, 1],                     // brake to a stop
+      ()=>[100, s.gear===top && (s.rpm>=P.up[top-1]-60 || S.topT>3)],   // launch and pull up through every gear
+      ()=>[38, S.phaseT>4],                        // cruise in top gear
+      ()=>[0, s.speed<0.5 && s.gear===0, 0.8],     // brake, changing down one gear at a time, into neutral
     ];
     const [t,next,br]=PH[S.phase]();
-    thr=t; brake=br?1:0;
+    thr=t; brake=br||0;
     if(S.phase===1 && s.gear===0) s.gear=1;
     if(next){ S.phase=(S.phase+1)%PH.length; S.phaseT=0; if(S.phase===0){ s.gear=0; s.speed=0; } }
     // gear changes
+    S.dsT=Math.max(0,(S.dsT||0)-dt);
+    if(s.gear!==S.lastGear){ S.lastGear=s.gear; S.gearT=0; } S.gearT=(S.gearT||0)+dt;
+    S.accF=toward(S.accF||0, (s.speed-(S.prevV??s.speed))/Math.max(dt,1e-3), 3); S.prevV=s.speed;   // smoothed km/h per s
     if(s.gear>0){
-      if(s.rpm>=P.up[s.gear-1]-20 && s.gear<P.gears && thr>50){ s.gear++; S.liftT=0.25; }
-      else if(s.gear>1 && s.rpm<1400){ s.gear--; }
+      const rpmIn=g=>s.speed*1000/P.kmh1000[g-1];
+      // change up at the shift point, or (tall top gears) once it has stopped pulling, so every gear gets used
+      if(s.gear<top && thr>50 && (s.rpm>=P.up[s.gear-1]-20 || (S.gearT>2.5 && S.accF<4 && rpmIn(s.gear+1)>1500))){ s.gear++; S.liftT=0.25; }
+      else if(brake && s.gear>1 && S.dsT<=0 && rpmIn(s.gear-1)<=2600){ s.gear--; S.dsT=0.6; }   // braking: step down through each gear
+      else if(!brake && s.gear>1 && s.rpm<1400){ s.gear--; }
       if(S.liftT>0){ S.liftT-=dt; thr=0; }
-      if(s.speed<3 && thr===0) s.gear=0;
+      if(s.speed<3 && thr===0 && (s.gear===1 || s.speed<0.5)) s.gear=0;
     }
   }
   // ---- engine ----
@@ -819,7 +825,7 @@ function simStep(dt){
   const prevRpm=s.rpm, running=S.mode==='running';
   if(running){
     const idle=IDLE+(s.clt<60?(60-s.clt)*8:0);
-    if(s.gear===0){ const tgt=idle+s.tps/100*(LIMIT+200-idle); s.rpm=toward(s.rpm,tgt,tgt>s.rpm?4.5:2.2); }
+    if(s.gear===0){ const tgt=idle+s.tps/100*(LIMIT+200-idle); s.rpm=toward(s.rpm,tgt,tgt>s.rpm?4.5:2.2); s.speed=Math.max(0,s.speed-(1+brake*11)*dt); }   // rolling in neutral
     else {
       const k=1000/P.kmh1000[s.gear-1], torque=s.rpm<1800?0.6:s.rpm<5200?1:0.85;
       const pull=13*Math.pow(P.kmh1000[0]/P.kmh1000[s.gear-1], 0.7);   // shorter gears pull harder
@@ -1907,7 +1913,7 @@ function showHelp(){
   ${chP}
   <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
   <p><b>Tune settings:</b> once a tune is loaded, click <b>View tune</b>. <b>Your sensors</b> lists every input you named in MTune with its calibration (volts → value), filter, failsafe and the outputs and warnings it drives. Or click <b>Tune settings for this channel</b> on a selected widget. It shows how the tune sets up that channel, which outputs and warnings switch on it and at what values, next to the widget's own settings. Use it to see why a gauge or light doesn't do what you expect. <b>Outputs &amp; warnings</b> lists every GPO rule and warning limit, and <b>All settings</b> searches the whole tune.</p>
-  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules.</p>
+  <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run up through every gear and brake back down to neutral. The fault buttons check your warning lights. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules.</p>
   <p><b>Screen size:</b> pick the device that matches your phone. MDash rescales a layout made for another size, so it still works, but matching sizes keeps it exact.</p>
   <p><b>Preview:</b> widgets are drawn to look like MDash 2's, but it's an approximation: check the result on the phone.</p>
   <p><b>Found a bug?</b> Click <b>Report a bug</b> below (or the 🐞 button in the toolbar) to open a ready-filled issue on GitHub.</p>
