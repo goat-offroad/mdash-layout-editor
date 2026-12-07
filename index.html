@@ -120,6 +120,20 @@ footer .grow{flex:1}
 #modal.show{display:flex}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 18px 0;width:440px;max-width:92vw;max-height:calc(100vh - 40px);overflow:auto;box-sizing:border-box}
 #modal .box.wide{width:640px}
+/* Guided tour: a spotlight on one control and a card beside it. Clicks still reach the page. */
+#tour{position:fixed;inset:0;z-index:90;pointer-events:none;display:none}
+#tour.show{display:block}
+#tourHole{position:fixed;border-radius:8px;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.62);transition:all .2s ease;pointer-events:none}
+#tourCard{position:fixed;width:360px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:14px 16px;pointer-events:auto;box-shadow:0 10px 40px rgba(0,0,0,.6);transition:top .2s ease,left .2s ease}
+#tourCard h2{margin:0 0 8px;font-size:15px}
+#tourCard p{margin:6px 0;line-height:1.5;color:var(--dim)}
+#tourCard p b{color:var(--text)}
+#tourCard code{font:11.5px ui-monospace,Consolas,monospace;background:#0c0e12;border:1px solid var(--line);border-radius:4px;padding:1px 4px;color:var(--text);word-break:break-all}
+#tourCard .tstate{margin:8px 0 0;font-weight:600}
+#tourCard .tstate.ok{color:var(--ok)} #tourCard .tstate.todo{color:var(--accent2)}
+#tourCard .tacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#tourCard .tnav{display:flex;align-items:center;gap:6px;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+#tourCard .tdots{flex:1;color:var(--dim);font-size:11px}
 #modal .box.xl{width:1100px;height:calc(100vh - 40px);display:flex;flex-direction:column}
 #modal .box.xl .btns{margin-top:auto}
 .tv-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center}
@@ -161,16 +175,20 @@ footer .grow{flex:1}
   header{gap:5px;padding:0 6px}
   header .brand span{display:none}
   .hideNarrow{display:none}
-  #themeName{width:110px}
-  #devSel{max-width:150px}
-  #prevVal{width:70px!important}
+  #themeName{width:90px}
+  #devSel{max-width:130px}
+  #prevVal{width:60px!important}
   #main{grid-template-columns:220px minmax(0,1fr) 300px}
   .fields{grid-template-columns:88px minmax(0,1fr)}
   .sec h3 button.icon{min-width:22px;padding:2px 4px}
   .sec h3{gap:3px}
 }
-@media (max-width:1150px){
+@media (max-width:1380px){
   header .sep{display:none}
+  #themeName{width:76px}
+  #prevVal{width:48px!important}
+}
+@media (max-width:1150px){
   #main{grid-template-columns:190px minmax(0,1fr) 270px}
 }
 </style>
@@ -184,12 +202,14 @@ footer .grow{flex:1}
       <option value="">New…</option>
     </select>
     <button id="openBtn" title="Open a .mdash file exported from MDash 2 or saved here (Ctrl+O)">Open .mdash</button>
-    <button id="saveBtn" class="primary" title="Download the layout as a .mdash file to import in MDash 2: App settings → Backup → Import (Ctrl+S)">Save .mdash</button>
     <div class="sep"></div>
     <button id="apkBtn">Load channels</button>
     <button id="tuneBtn">Import tune</button>
     <div class="sep"></div>
-    <label title="The name of the saved .mdash file (MDash 2 layouts have page names, not a layout name)"><span class="hideNarrow">File name</span> <input type="text" id="themeName" placeholder="File name"><span style="color:var(--dim)">.mdash</span></label>
+    <span id="saveGroup" style="display:inline-flex;align-items:center;gap:6px">
+      <label title="The name of the saved .mdash file (MDash 2 layouts have page names, not a layout name)"><span class="hideNarrow">File name</span> <input type="text" id="themeName" placeholder="File name"><span style="color:var(--dim)">.mdash</span></label>
+      <button id="saveBtn" class="primary" title="Download the layout as a .mdash file to import in MDash 2: App settings → Backup → Import (Ctrl+S)">Save .mdash</button>
+    </span>
     <div class="sep"></div>
     <div class="seg" id="orientSeg">
       <button data-o="0" class="on">Landscape</button>
@@ -263,6 +283,7 @@ footer .grow{flex:1}
 <div id="pop"><input type="text" id="popSearch" placeholder="Search channels… (name, number or unit)"><div class="opts" id="popOpts"></div></div>
 <div id="toast"></div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="tour"><div id="tourHole"></div><div id="tourCard" role="dialog" aria-live="polite"></div></div>
 <input type="file" id="fileIn" accept=".mdash,.mecu" hidden>
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
 <input type="file" id="tuneIn" accept=".MaxxECU-save,.maxxecu-save,.xml" hidden>
@@ -514,7 +535,7 @@ function showWelcome(){
   <p><b>ecuRealtimeDataDefinitions.xml</b><br><span class="hint">usually in C:\\Program Files (x86)\\MaxxECU MTune</span></p>
   <p>Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
   <p class="hint">No MTune on this computer? You can still build layouts, but channels show as numbers.</p>`,
-  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load channels…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
+  [['Later',null],['Take the setup tour',()=>{ setTimeout(()=>startTour(1),0); }],['Load channels…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
 }
 
 /* ====================================================================
@@ -1866,7 +1887,7 @@ function showHelp(){
   <p><b>Screen size:</b> pick the device that matches your phone. MDash rescales a layout made for another size, so it still works, but matching sizes keeps it exact.</p>
   <p><b>Preview:</b> widgets are drawn to look like MDash 2's, but it's an approximation: check the result on the phone.</p>
   <p><b>Found a bug?</b> Click <b>Report a bug</b> below (or the 🐞 button in the toolbar) to open a ready-filled issue on GitHub.</p>
-  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Report a bug',()=>{ setTimeout(showBugReport,0); }],['Got it',null,true]], true);
+  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Report a bug',()=>{ setTimeout(showBugReport,0); }],['Take the setup tour',()=>{ setTimeout(()=>startTour(0),0); }],['Got it',null,true]], true);
 }
 
 /* ====================================================================
@@ -2011,6 +2032,65 @@ async function showTune(tab){
 }
 
 /* ====================================================================
+   Guided setup tour: spotlights each control in turn. The page stays
+   usable underneath, so people can click the highlighted button itself.
+   ==================================================================== */
+const MTUNE_DIR='C:\\Program Files (x86)\\MaxxECU MTune';
+const pickFile=id=>()=>{ const f=$(id); f.value=''; f.click(); };
+function startLayout(kind){ if(doc && undoStack.length && !confirm('Start a new layout? Unsaved changes in the current one will be lost (download it first with Save .mdash).')) return; newDoc(kind); }
+const TOUR=[
+  {title:'Welcome to MDash Layout Editor', html:`<p>Design dashboards for <b>MDash 2</b> on your computer, then import them on your phone.</p><p>This quick tour gets you set up in about a minute. The highlighted control is live, so you can click it as you go.</p>`},
+  {target:'#apkBtn', title:'1. Load the channel list', html:`<p>Gives the editor the ECU's channel names and units, e.g. "Coolant temp, °C". You only need to do this once per browser.</p><p>Click <b>Load channels</b> and pick this file from MTune:</p><p><code>${MTUNE_DIR}\\ecuRealtimeDataDefinitions.xml</code></p>`,
+   actions:[['Pick the file…',pickFile('#apkIn'),true]], state:()=>hasMdashData()?[1,`✓ Loaded: ${DATA.channels.length} channels`]:[0,'Not loaded yet: channels will show as numbers']},
+  {target:'#tuneBtn', title:'2. Import your tune (optional)', html:`<p>Pick your MTune file (<b>.MaxxECU-save</b>). The editor then:</p><p>· shows your own names for inputs and outputs, e.g. "OilFan"<br>· lets <b>Run</b> use your rev limiter, shift points and warnings<br>· lets you read your sensor setup under <b>View tune</b></p><p>It stays on this computer. You can skip this and do it later.</p>`,
+   actions:[['Pick my tune…',pickFile('#tuneIn')]], state:()=>TUNE?[1,'✓ Loaded: '+TUNE.file]:[0,'Skipped for now']},
+  {target:'#devSel', title:'3. Pick your phone\'s screen', html:`<p>Choose the screen closest to your phone, so the page here is the same size as in MDash.</p><p>Not listed? Choose <b>Custom…</b> and enter its resolution and density (an app like "Device Info" shows them).</p><p>Use <b>Landscape</b> / <b>Portrait</b> to switch between the two sets of pages.</p>`,
+   state:()=>[1,'Current: '+(dev.name||'')]},
+  {target:'#newSel', title:'4. Start a layout', html:`<p>Begin from the <b>Street starter</b> (speed, RPM, temperatures, warnings) or a blank page. You can also <b>Open .mdash</b> to edit a layout exported from MDash 2.</p>`,
+   actions:[['Street starter',()=>startLayout('street')],['Blank layout',()=>startLayout('blank')]]},
+  {target:'#palette', title:'5. Add widgets', html:`<p>Click a widget type to add it to the page, then drag it into place. Drag the handles to resize; arrow keys nudge it.</p><p><b>Double-click a widget</b> to choose which channel it shows: type to search.</p>`},
+  {target:'#right', title:'6. Fine-tune it', html:`<p>With a widget selected, this panel edits everything about it: channel, label, scale, colour zones, warning conditions and more.</p><p>With nothing selected it edits the page: name, background, startup page.</p>`},
+  {target:'#simBtn', title:'7. Test it with Run', html:`<p><b>▶ Run</b> drives the dash with a simulated engine. Turn the key, start it, blip the throttle, or let the drive cycle run through the gears.</p><p>The fault buttons check your warning lights before the dash ever goes in the car.</p>`},
+  {target:'#saveGroup', title:'8. Name it and save', html:`<p>Type a file name, then click <b>Save .mdash</b> (or press <b>Ctrl+S</b>). Copy the file to your phone, by USB, cloud drive or email.</p><p>Your work also autosaves in this browser, but keep the .mdash as your real copy.</p>`},
+  {title:'9. Import on your phone', html:`<p>In <b>MDash 2</b>: open the menu → <b>App settings</b> → <b>Backup</b> → <b>Export / Import</b>.</p><p><b>First tap Export</b> to back up your current layouts: importing <b>replaces all of them</b>.</p><p>Then tap <b>Import</b> and pick your .mdash file.</p>`},
+  {target:['#bugBtn','#helpBtn'], title:'You\'re set up', html:`<p><b>?</b> opens the help guide, where you can also take this tour again.</p><p><b>🐞</b> reports a problem on GitHub. Attach your .mdash, but never your tune.</p>`},
+];
+let tourI=-1, tourTimer=null;
+function startTour(i=0){ $('#modal').classList.remove('show'); tourI=i; $('#tour').classList.add('show'); tourRender(); clearInterval(tourTimer); tourTimer=setInterval(tourTick,500); }
+function endTour(){ $('#tour').classList.remove('show'); clearInterval(tourTimer); tourI=-1; localStorage.setItem('mdash2.tour','done'); }
+function tourEls(s){ return (Array.isArray(s.target)?s.target:s.target?[s.target]:[]).map(q=>$(q)).filter(e=>e&&e.getClientRects().length); }
+function tourRender(){
+  const s=TOUR[tourI], c=$('#tourCard'); const last=tourI===TOUR.length-1;
+  c.innerHTML=`<h2>${s.title}</h2>${s.html}<div class="tstate"></div><div class="tacts"></div>
+    <div class="tnav"><span class="tdots">${tourI+1} of ${TOUR.length}</span><button data-a="skip">${last?'Close':'Skip tour'}</button>${tourI?'<button data-a="back">Back</button>':''}<button class="primary" data-a="next">${last?'Done':tourI?'Next':'Start'}</button></div>`;
+  const acts=c.querySelector('.tacts'); for(const [lab,fn,pri] of s.actions||[]) acts.append(H('button',{class:pri?'primary':'',onclick:()=>{ fn(); setTimeout(tourTick,50); }},lab));
+  if(!(s.actions||[]).length) acts.remove();
+  c.querySelector('[data-a="next"]').onclick=()=>{ if(last) endTour(); else { tourI++; tourRender(); } };
+  c.querySelector('[data-a="skip"]').onclick=endTour;
+  const bk=c.querySelector('[data-a="back"]'); if(bk) bk.onclick=()=>{ tourI--; tourRender(); };
+  tourTick(); c.querySelector('[data-a="next"]').focus({preventScroll:true});
+}
+function tourTick(){
+  if(tourI<0) return; const s=TOUR[tourI], c=$('#tourCard'), hole=$('#tourHole');
+  const st=c.querySelector('.tstate'); if(st){ const r=s.state&&s.state(); st.textContent=r?r[1]:''; st.className='tstate '+(r?(r[0]?'ok':'todo'):''); st.style.display=r?'':'none'; }
+  const els=tourEls(s), W=innerWidth, Hh=innerHeight, cw=c.offsetWidth, ch=c.offsetHeight, pad=6, gap=12;
+  if(!els.length){ Object.assign(hole.style,{left:W/2+'px',top:Hh/2+'px',width:'0px',height:'0px',borderColor:'transparent'}); c.style.left=Math.max(12,(W-cw)/2)+'px'; c.style.top=Math.max(12,(Hh-ch)/2)+'px'; return; }
+  hole.style.borderColor='';
+  const rs=els.map(e=>e.getBoundingClientRect()); const r={left:Math.min(...rs.map(x=>x.left))-pad, top:Math.min(...rs.map(x=>x.top))-pad, right:Math.max(...rs.map(x=>x.right))+pad, bottom:Math.max(...rs.map(x=>x.bottom))+pad};
+  r.top=Math.max(2,r.top); r.bottom=Math.min(Hh-2,r.bottom);
+  Object.assign(hole.style,{left:r.left+'px',top:r.top+'px',width:(r.right-r.left)+'px',height:(r.bottom-r.top)+'px'});
+  const clampX=x=>Math.min(Math.max(12,x),W-cw-12), clampY=y=>Math.min(Math.max(12,y),Hh-ch-12);
+  let x,y;
+  if(r.bottom+gap+ch<Hh-12 && (r.bottom-r.top)<Hh*0.5){ x=clampX(r.left); y=r.bottom+gap; }            // below
+  else if(r.right+gap+cw<W-12){ x=r.right+gap; y=clampY(r.top); }                                    // right
+  else if(r.left-gap-cw>12){ x=r.left-gap-cw; y=clampY(r.top); }                                     // left
+  else { x=clampX(r.left); y=clampY(r.top-gap-ch); }                                                  // above
+  c.style.left=x+'px'; c.style.top=y+'px';
+}
+document.addEventListener('keydown',e=>{ if(tourI>=0 && e.key==='Escape'){ e.stopPropagation(); endTour(); } },true);
+window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
+
+/* ====================================================================
    Bug report: fills in a GitHub issue form (.github/ISSUE_TEMPLATE/bug_report.yml)
    and opens it in a new tab. Nothing is sent from here; the user reviews and
    submits it on GitHub. No tune names or channel names go in it, only numbers.
@@ -2063,7 +2143,8 @@ function showBugReport(){
     if(saved){ loadDoc(JSON.parse(saved),{orient:meta.orient,scrIdx:meta.scrIdx}); status('Restored your last session (autosave)'); }
     else { newDoc('street'); undoStack.length=0; updateUndoBtns(); }
   }catch(e){ console.error(e); newDoc('street'); }
-  if(!saved){ if(hasMdashData()) showHelp(); else showWelcome(); }
+  if(localStorage.getItem('mdash2.tour')!=='done') startTour();   // first visit: the setup tour
+  else if(!hasMdashData()) showWelcome();
   window.__mecu={ get doc(){return doc;}, loadDoc, newDoc, exportMdash, openMdash, makeZip, typeFirst, get DATA(){return DATA;}, readMdashApk, scrSize };
 })();
 </script>
