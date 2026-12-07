@@ -2,6 +2,12 @@
 
 All notable changes to the MDash Layout Editor. Versions follow [Semantic Versioning](https://semver.org): a new feature bumps the middle number, a fix bumps the last one. Each version is tagged in git and published as a [GitHub release](https://github.com/goat-offroad/mdash-layout-editor/releases). The editor shows its version under **?**.
 
+## [1.3.1] - 2026-12-07
+
+### Fixed
+- Layouts can be attached to bug reports again. GitHub refuses `.mdash` files, so the 🐞 dialog's **Save layout for GitHub** saves the layout as a `.zip` (the same file), and the issue form says to rename a `.mdash` to `.zip`.
+- **Open** also takes a layout saved as `.zip`, e.g. one downloaded from an issue.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
@@ -34,6 +40,7 @@ First public release to the MaxxECU community.
 - Tune viewer: your sensors, outputs and warnings, and all settings.
 - Guided setup tour, and a bug report form.
 
+[1.3.1]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/goat-offroad/mdash-layout-editor/compare/v1.0.0...v1.1.0

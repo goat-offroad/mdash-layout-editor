@@ -294,7 +294,7 @@ footer .grow{flex:1}
 <div id="toast"></div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="tour"><div id="tourHole"></div><div id="tourCard" role="dialog" aria-live="polite"></div></div>
-<input type="file" id="fileIn" accept=".mdash,.mecu" hidden>
+<input type="file" id="fileIn" accept=".mdash,.zip,.mecu" hidden>
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
 <input type="file" id="tuneIn" accept=".MaxxECU-save,.maxxecu-save,.xml" hidden>
 <input type="file" id="apkIn" accept=".xml,.apk,.json" hidden>
@@ -2365,8 +2365,8 @@ function sanitizeSettings(s){
   if(s['$type']==='ClockSettings' && s.Style==null) delete s.Style;
 }
 function dataUrlBytes(u){ const b64=String(u).split(',')[1]||''; const s=atob(b64); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
-async function exportMdash(){
-  if(!doc) return;
+async function exportMdash(forBug){
+  if(!doc) return; forBug=forBug===true;   // also a click handler, so ignore the event argument
   const name=($('#themeName').value||doc.name||'My Dash').trim(); doc.name=name;
   for(const o of [0,1]){ const ps=pages(o); if(ps.length && !ps.some(p=>p.IsStartupPage)) ps[0].IsStartupPage=true; }
   const used=new Set();
@@ -2381,16 +2381,17 @@ async function exportMdash(){
   for(const p of used) if(doc.images[p]) files.push([p, dataUrlBytes(doc.images[p])]);
   const missing=[...used].filter(p=>!doc.images[p]);
   const blob=await makeZip(files);
-  const a=H('a',{href:URL.createObjectURL(blob), download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mdash'});
+  const a=H('a',{href:URL.createObjectURL(blob), download:name.replace(/[\\/:*?"<>|]+/g,'_')+(forBug?'.zip':'.mdash')});
   document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
   scheduleSave();
+  if(forBug){ toast(`Saved ${a.download}: drag it into the GitHub issue. (GitHub won't take .mdash files, so it's saved as .zip. It's the same file.)`); return; }
   toast(missing.length?`Saved ${a.download}, but ${missing.length} image(s) are missing from it.`:`Saved ${a.download}: copy it to your phone and import it in MDash 2 (App settings → Backup → Import).`);
 }
 async function openMdash(buf, fileName){
   const z=zipIndex(buf);
   const txt=async n=>{ const e=z[n]; return e?new TextDecoder().decode(await zipRead(buf,e)).replace(/^﻿/,''):null; };
   const lj=await txt('layouts.json'); if(!lj) throw new Error('No layouts.json in '+fileName+': is it an MDash 2 export?');
-  const d={name:fileName.replace(/\.mdash$/i,'').replace(/[_]+/g,' '), pages:JSON.parse(lj), widgets:JSON.parse(await txt('widgets.json')||'[]'), themes:JSON.parse(await txt('themes.json')||'[]'), images:{}};
+  const d={name:fileName.replace(/\.(mdash|zip)$/i,'').replace(/[_]+/g,' '), pages:JSON.parse(lj), widgets:JSON.parse(await txt('widgets.json')||'[]'), themes:JSON.parse(await txt('themes.json')||'[]'), images:{}};
   let meta=null; try{ meta=JSON.parse(await txt('meta.json')||'null'); }catch(e){}
   for(const n of Object.keys(z)) if(/^images\/.+\.(png|jpe?g|webp|gif|bmp)$/i.test(n)){
     const b=await zipRead(buf,z[n]); const ext=n.split('.').pop().toLowerCase(); const mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/'+ext;
@@ -2538,7 +2539,7 @@ function modal(html, buttons, wide){ const box=$('#modalBox'); box.innerHTML=htm
   $('#imgAdd').addEventListener('click',()=>pickImage(()=>{}));
   window.addEventListener('resize',()=>{ if(doc){ sizeCanvas(); drawOverlay(); } });
   document.addEventListener('dragover',e=>e.preventDefault());
-  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)||/^ecuRealtimeDataDefinitions.*\.xml$/i.test(f.name)) importMdashFile(f); else if(/\.(mdash|mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
+  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)||/^ecuRealtimeDataDefinitions.*\.xml$/i.test(f.name)) importMdashFile(f); else if(/\.(mdash|zip|mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
   $('#modal').addEventListener('pointerdown',e=>{ if(e.target.id==='modal') $('#modal').classList.remove('show'); });
 })();
 function fillNewSel(){ const ns=$('#newSel'); while(ns.options.length>1) ns.remove(1);
@@ -2740,7 +2741,7 @@ const TOUR=[
   {target:'#simBtn', title:'7. Test it with Run', html:`<p><b>▶ Run</b> drives the dash with a simulated engine. Turn the key, start it, blip the throttle, or let the drive cycle run through the gears.</p><p>The fault buttons check your warning lights before the dash ever goes in the car.</p>`},
   {target:'#saveGroup', title:'8. Name it and save', html:`<p>Type a file name, then click <b>Save .mdash</b> (or press <b>Ctrl+S</b>). Copy the file to your phone or head unit, by USB, cloud drive or email.</p><p>Your work also autosaves in this browser, but keep the .mdash as your real copy.</p>`},
   {title:'9. Import on your phone', html:`<p>In <b>MDash 2</b>: open the menu → <b>App settings</b> → <b>Backup</b> → <b>Export / Import</b>.</p><p><b>First tap Export</b> to back up your current layouts: importing <b>replaces all of them</b>.</p><p>Then tap <b>Import</b> and pick your .mdash file.</p>`},
-  {target:['#bugBtn','#helpBtn'], title:'You\'re set up', html:`<p><b>?</b> opens the help guide, where you can also take this tour again.</p><p><b>🐞</b> reports a problem on GitHub. Attach your .mdash, but never your tune.</p>`},
+  {target:['#bugBtn','#helpBtn'], title:'You\'re set up', html:`<p><b>?</b> opens the help guide, where you can also take this tour again.</p><p><b>🐞</b> reports a problem on GitHub. Attach your layout (it saves it as a .zip for GitHub), but never your tune.</p>`},
 ];
 /* The load buttons show their tour card as a one-off how-to before the file
    picker ("Don't show this again" skips it next time; the tour resets that). */
@@ -2807,7 +2808,7 @@ window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
    submits it on GitHub. No tune names or channel names go in it, only numbers.
    ==================================================================== */
 const ISSUE_REPO='goat-offroad/mdash-layout-editor';
-const APP_VERSION='1.3.0';   // keep in step with CHANGELOG.md and the release tag
+const APP_VERSION='1.3.1';   // keep in step with CHANGELOG.md and the release tag
 function bugEnvText(withLayout){
   const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
   const L=[`Editor: v${APP_VERSION}`, `Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
@@ -2829,8 +2830,8 @@ function showBugReport(){
   <label class="blk" for="bgMd">MDash version on the phone (and the phone model)</label><input type="text" id="bgMd" placeholder="e.g. 2.0.0 beta, Pixel 8">
   <label class="blk"><input type="checkbox" id="bgLay" checked> Include a summary of this layout (widget types and counts, no names)</label>
   <pre id="bgEnv"></pre>
-  <p class="hint">Layout problems are much easier to fix with the file: click <b>Save .mdash</b>, then drag it into the GitHub issue. <b>Don't attach your tune file</b>: it contains your ECU's serial number.</p>`,
-  [['Cancel',null],['Save .mdash',()=>{ exportMdash(); return false; }],['Open on GitHub',()=>{
+  <p class="hint">Layout problems are much easier to fix with the file: click <b>Save layout for GitHub</b>, then drag the .zip into the GitHub issue. GitHub doesn't accept .mdash files, so it's saved as a .zip: the same file under another name. If you already have a .mdash, rename it to .zip. <b>Don't attach your tune file</b>: it contains your ECU's serial number.</p>`,
+  [['Cancel',null],['Save layout for GitHub',()=>{ exportMdash(true); return false; }],['Open on GitHub',()=>{
     const t=$('#bgTitle').value.trim(), what=$('#bgWhat').value.trim();
     if(!t||!what){ toast('Add a title and say what happened.'); return false; }
     const q=new URLSearchParams({template:'bug_report.yml', labels:'bug', title:t.slice(0,200), what:what.slice(0,3000), expected:$('#bgExp').value.trim().slice(0,1000), mdash:$('#bgMd').value.trim().slice(0,200), env:bugEnvText($('#bgLay').checked)});
