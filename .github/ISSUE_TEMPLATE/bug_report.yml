@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in the editor, or a layout it made, doesn't work.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The editor's 🐞 button fills most of this in for you.
+        **Please attach the `.mdash` file** if the problem is with a layout (drag it into the box below). **Don't attach your tune file**: it contains your ECU's serial number.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, and what went wrong. Include any error MDash showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: mdash
+    attributes:
+      label: MDash version and phone
+      placeholder: e.g. 2.0.0 beta, Pixel 8
+  - type: textarea
+    id: env
+    attributes:
+      label: Editor details
+      description: Filled in by the editor.
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: Files and screenshots
+      description: Drag the .mdash file and any screenshots here.

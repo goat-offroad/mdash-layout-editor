@@ -118,10 +118,32 @@ footer .grow{flex:1}
 #toast{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);background:#22314a;border:1px solid #2f4b74;padding:8px 14px;border-radius:8px;display:none;z-index:60}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:70}
 #modal.show{display:flex}
-#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;width:440px;max-width:92vw}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 18px 0;width:440px;max-width:92vw;max-height:calc(100vh - 40px);overflow:auto;box-sizing:border-box}
+#modal .box.wide{width:640px}
+#modal .box.xl{width:1100px;height:calc(100vh - 40px);display:flex;flex-direction:column}
+#modal .box.xl .btns{margin-top:auto}
+.tv-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center}
+.tv-tabs button.on{background:var(--accent,#3a6df0);color:#fff}
+.tv h3{margin:14px 0 6px;font-size:13px}
+.tv h4{margin:10px 0 4px;font-size:12px;color:var(--dim)}
+.tv table{width:100%;border-collapse:collapse;font-size:12px}
+.tv td,.tv th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;vertical-align:top}
+.tv th{color:var(--dim);font-weight:normal}
+.tv td.k{color:var(--dim);width:42%;font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.tv td.v{font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-all}
+.tv .card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.tv .rule{margin:2px 0;font-size:12px}
+.tv .off{opacity:.55}
+.tv .tag{display:inline-block;font-size:10px;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:6px;color:var(--dim)}
+.tv mark{background:#6b5a00;color:inherit}
+#modal .box .btns{position:sticky;bottom:0;background:var(--panel);padding:10px 0 16px}
+#modal .box textarea,#modal .box input[type=text]{width:100%;box-sizing:border-box}
+#modal .box textarea{min-height:70px;resize:vertical;font:inherit}
+#modal .box label.blk{display:block;margin:10px 0 4px;color:var(--dim)}
+#modal .box pre{background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:11px;max-height:120px;overflow:auto;white-space:pre-wrap;color:var(--dim)}
 #modal .box h2{margin:0 0 10px;font-size:16px}
 #modal .box p{color:var(--dim);line-height:1.5;margin:6px 0}
-#modal .box .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#modal .box .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 #modal .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .kbd{font-family:ui-monospace,Consolas,monospace;background:#0c0e12;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
 .hint{color:var(--dim);font-size:12px;line-height:1.45}
@@ -158,27 +180,29 @@ footer .grow{flex:1}
   <header>
     <div class="brand">MDash <span>Layout Editor</span></div>
     <div class="sep"></div>
-    <select id="newSel" title="Start a new layout from a template">
-      <option value="">New from…</option>
+    <select id="newSel" title="Start a new layout: blank, a street starter, or one of every widget">
+      <option value="">New…</option>
     </select>
-    <button id="openBtn" title="Open an MDash 2 layout (.mdash) (Ctrl+O)">Open</button>
-    <button id="saveBtn" class="primary" title="Download .mdash for MDash 2 (Ctrl+S)">Save .mdash</button>
-    <button id="tuneBtn">Import tune</button>
-    <button id="apkBtn">Load MDash APK</button>
+    <button id="openBtn" title="Open a .mdash file exported from MDash 2 or saved here (Ctrl+O)">Open .mdash</button>
+    <button id="saveBtn" class="primary" title="Download the layout as a .mdash file to import in MDash 2: App settings → Backup → Import (Ctrl+S)">Save .mdash</button>
     <div class="sep"></div>
-    <label><span class="hideNarrow">Name</span> <input type="text" id="themeName" title="Layout name"></label>
+    <button id="apkBtn">Load channels</button>
+    <button id="tuneBtn">Import tune</button>
+    <div class="sep"></div>
+    <label title="The name of the saved .mdash file (MDash 2 layouts have page names, not a layout name)"><span class="hideNarrow">File name</span> <input type="text" id="themeName" placeholder="File name"><span style="color:var(--dim)">.mdash</span></label>
     <div class="sep"></div>
     <div class="seg" id="orientSeg">
       <button data-o="0" class="on">Landscape</button>
       <button data-o="1">Portrait</button>
     </div>
-    <select id="devSel" title="Screen size used for the preview"></select>
+    <select id="devSel" title="Your phone's screen: sets the page size in dp, as MDash 2 uses it"></select>
     <div class="grow"></div>
-    <label title="Preview value: how far each gauge is swept"><span class="hideNarrow">Preview</span> <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
+    <label title="Test value shown by every gauge while editing (Run replaces it with a simulated engine)"><span class="hideNarrow">Test value</span><span style="color:var(--dim)">◐</span> <input type="range" id="prevVal" min="0" max="100" value="65" style="width:110px"></label>
     <button id="simBtn" title="Run a simulated engine so the dash comes alive (gauges, labels, warning lights)">▶ Run</button>
     <button id="snapBtn" class="icon on" title="Snap to guides">⌗</button>
     <button id="undoBtn" class="icon" title="Undo (Ctrl+Z)">↶</button>
     <button id="redoBtn" class="icon" title="Redo (Ctrl+Y)">↷</button>
+    <button id="bugBtn" class="icon" title="Report a bug on GitHub">🐞</button>
     <button id="helpBtn" class="icon" title="Help">?</button>
   </header>
   <div id="main">
@@ -252,6 +276,9 @@ footer .grow{flex:1}
    ==================================================================== */
 // DATA = MDash's own channel list and built-in themes. A private build embeds them (build.ps1);
 // the public build ships without them and reads them from the user's own copy of the MDash APK.
+// Recent script errors, offered (not sent) in the bug report form.
+const ERRS=[]; window.addEventListener('error',e=>{ ERRS.push(String(e.message||e.error).slice(0,200)+(e.lineno?` (line ${e.lineno})`:'')); if(ERRS.length>5) ERRS.shift(); });
+window.addEventListener('unhandledrejection',e=>{ ERRS.push('Promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,200)); if(ERRS.length>5) ERRS.shift(); });
 let DATA = window.MECU_DATA || {themes:{}, channels:[]};
 const CH = new Map();
 let CH_LIST = [];
@@ -318,7 +345,7 @@ function parseTune(text, fileName){
       else if(un && c.rawUnit==='{y}') map[c.i]=[null, un];
       break; }
   }
-  return {file:fileName, ecu:get('EcuHWType'), fw:get('ECUFWVersion'), edited:get('Edittime'), map, sim:parseTuneSim(kv)};
+  return {file:fileName, ecu:get('EcuHWType'), fw:get('ECUFWVersion'), edited:get('Edittime'), map, sim:parseTuneSim(kv), _kv:kv};
 }
 // Engine and gearbox settings the simulator copies from the tune. Anything missing falls back to defaults.
 // Compare values in MTune logic are raw ECU numbers (e.g. 880 = 88.0 °C); they're scaled when used.
@@ -354,9 +381,9 @@ function applyTune(t){
   updateTuneChip();
 }
 function updateTuneChip(){ const b=$('#tuneBtn'); if(!b) return;
-  if(TUNE){ const n=Object.values(TUNE.map).filter(v=>v[0]).length; b.textContent=`Tune: ${n} names`; b.title=`${TUNE.file}\n${TUNE.ecu} · firmware ${TUNE.fw} · saved ${TUNE.edited}\nClick to load a different tune, Shift-click to remove.`; b.classList.add('on'); }
-  else { b.textContent='Import tune'; b.title='Load your MTune file (.MaxxECU-save) so channels show your car\'s own input/output names'; b.classList.remove('on'); } }
-function importTuneFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ const t=parseTune(String(fr.result), f.name); applyTune(t); localStorage.setItem('mecu.tune', JSON.stringify(t)); if(doc) renderAll(); const n=Object.values(t.map).filter(v=>v[0]).length; toast(`Loaded ${n} channel names from ${f.name}`); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
+  if(TUNE){ b.textContent='View tune'; b.title=`${TUNE.file}\n${TUNE.ecu} · firmware ${TUNE.fw} · saved ${TUNE.edited}\nClick to view the tune's settings, load a different tune or remove it.`; b.classList.add('on'); }
+  else { b.textContent='Import tune'; b.title='Load your MTune file (.MaxxECU-save): channels then show your car\'s own input/output names, Run uses its settings, and you can read its settings here'; b.classList.remove('on'); } }
+function importTuneFile(f){ const fr=new FileReader(); fr.onload=()=>{ try{ const t=parseTune(String(fr.result), f.name); TUNE_KV=t._kv; delete t._kv; idbSet('tune.kv',[...TUNE_KV]).catch(e=>console.warn(e)); applyTune(t); localStorage.setItem('mecu.tune', JSON.stringify(t)); if(doc) renderAll(); const n=Object.values(t.map).filter(v=>v[0]).length; toast(`Loaded ${n} channel names from ${f.name}`); }catch(e){ toast(e.message); } }; fr.readAsText(f); }
 
 /* ---------- MDash's own data, read from the user's copy of the MDash APK ---------- */
 // rtdata.json (the channel list) is a plain zip entry. The built-in themes are XML strings inside
@@ -415,7 +442,10 @@ function userStrings(b){   // the #US heap of a .NET assembly: every string lite
 }
 async function readMdashApk(buf){
   const z=zipIndex(buf);
-  if(!z['assets/rtdata.json']) throw new Error('No MDash channel list in that APK. Is it the MaxxECU MDash app?');
+  if(!z['assets/rtdata.json']){
+    if(Object.keys(z).some(k=>/libassembly-store\.so$|^assets\/widgets\.json$/.test(k))||!Object.keys(z).some(k=>/^lib\//.test(k)))
+      throw new Error('That looks like the MDash 2 app, which doesn\'t include the channel list. Load the classic MDash 1.x APK instead: its channel numbers are the same as MDash 2\'s.');
+    throw new Error('No MDash channel list in that APK. Load the classic MDash 1.x app\'s APK.'); }
   const rt=JSON.parse(new TextDecoder().decode(await zipRead(buf, z['assets/rtdata.json'])).replace(/^﻿/,''));
   const channels=rtChannels(rt), themes={};
   if(z['assemblies/assemblies.blob']){
@@ -458,14 +488,14 @@ async function importMdashFile(f){
   }catch(e){ console.error(e); toast(e.message||String(e)); }
 }
 function updateApkBtn(){ const b=$('#apkBtn'); if(!b) return;
-  if(hasMdashData()){ b.textContent='MDash data ✓'; b.title=`${DATA.channels.length} channels${DATA.version?` (MDash data version ${DATA.version})`:''}. Click to load a newer MDash APK.`; b.classList.add('on'); }
-  else { b.textContent='Load MDash APK'; b.title='Load your copy of the MDash Android app (.apk) to get the ECU channel names and units'; b.classList.remove('on'); } }
+  if(hasMdashData()){ b.textContent='Channels ✓'; b.title=`Channel names and units: ${DATA.channels.length} channels${DATA.version?` (MDash channel data ${DATA.version})`:''}.\nClick to load them again from a newer classic MDash 1.x APK.`; b.classList.add('on'); }
+  else { b.textContent='Load channels'; b.title='Get the ECU channel names and units from your copy of the classic MDash 1.x Android app (.apk). MDash 2\'s own APK doesn\'t include them, but uses the same channel numbers.'; b.classList.remove('on'); } }
 function showWelcome(){
   modal(`<h2>Welcome</h2>
   <p>This editor builds dashboard layouts for <b>MDash 2</b>, the MaxxECU phone app, and saves them as <b>.mdash</b> files you import on the phone.</p>
-  <p>It doesn't ship any of MaxxECU's files, so channel names and units come from <b>your own copy of the MDash app</b> (the Android <b>.apk</b> file). Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
+  <p>It doesn't ship any of MaxxECU's files, so channel names and units come from <b>your own copy of the classic MDash 1.x app</b> (the Android <b>.apk</b> file). MDash 2's APK doesn't include the channel list, but MDash 2 uses the same channel numbers. Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
   <p class="hint">No APK? You can still build layouts, but channels show as numbers.</p>`,
-  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load MDash APK…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
+  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load channels (MDash 1.x APK)…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
 }
 
 /* ====================================================================
@@ -1249,6 +1279,7 @@ function renderProps(){
   else if(cls==='SwitchWidget') data.push(['State channel', ctlChannel(el.DataIndex, i=>{ el.DataIndex=i; }, true)]);
   data.push(['Label', ctlText(el.CustomLabel, v=>{ el.CustomLabel=v; }, autoLabel(el)+' (automatic)')], ['Show label', field(el,'ShowLabel','bool')], ['Background', field(el,'ShowBackground','bool')]);
   box.append(group('Data & label', data, true));
+  if(TUNE && widgetChannels(el).length) box.append(H('div',{class:'sec'}, H('button',{onclick:()=>showTune('widget'), title:'See what your tune does with this widget\'s channel(s): input setup, outputs and warnings that use it'}, 'Tune settings for this channel…')));
   const spec=TF_SPEC[cls]||[];
   if(spec.length) box.append(group(typeName(el), spec.map(([p,l,k,x])=>[l, field(el,p,k,x)]), true));
   box.append(group('Shadow', [['Shadow', field(el,'ShadowEnabled','bool')],['Colour', field(el,'ShadowColorHex','hex')],['Angle (°)', field(el,'ShadowAngle','num')],['Distance', field(el,'ShadowDistance','num')],['Blur', field(el,'ShadowSpread','num')]], false));
@@ -1627,7 +1658,7 @@ async function exportMdash(){
   const a=H('a',{href:URL.createObjectURL(blob), download:name.replace(/[\\/:*?"<>|]+/g,'_')+'.mdash'});
   document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
   scheduleSave();
-  toast(missing.length?`Saved ${a.download}, but ${missing.length} image(s) are missing from it.`:`Saved ${a.download}: copy it to your phone and import it in MDash (Settings → Advanced → Import).`);
+  toast(missing.length?`Saved ${a.download}, but ${missing.length} image(s) are missing from it.`:`Saved ${a.download}: copy it to your phone and import it in MDash 2 (App settings → Backup → Import).`);
 }
 async function openMdash(buf, fileName){
   const z=zipIndex(buf);
@@ -1745,7 +1776,7 @@ document.addEventListener('keydown',(e)=>{
    ==================================================================== */
 function status(t){ $('#status').textContent=t; }
 let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',4500); status(t); }
-function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; const b=H('div',{class:'btns'}); for(const [lab,fn,primary] of buttons) b.append(H('button',{class:primary?'primary':'',onclick:()=>{ if(fn&&fn()===false) return; $('#modal').classList.remove('show'); }},lab)); box.append(b); $('#modal').classList.add('show'); }
+function modal(html, buttons, wide){ const box=$('#modalBox'); box.innerHTML=html; box.classList.toggle('wide',wide===true); box.classList.toggle('xl',wide==='xl'); box.scrollTop=0; const b=H('div',{class:'btns'}); for(const [lab,fn,primary] of buttons) b.append(H('button',{class:primary?'primary':'',onclick:()=>{ if(fn&&fn()===false) return; $('#modal').classList.remove('show'); }},lab)); box.append(b); $('#modal').classList.add('show'); }
 
 (function initToolbar(){
   const ns=$('#newSel'); fillNewSel();
@@ -1755,7 +1786,7 @@ function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; con
   $('#openBtn').addEventListener('click',()=>{ const f=$('#fileIn'); f.value=''; f.click(); });
   $('#fileIn').addEventListener('change',()=>{ const f=$('#fileIn').files[0]; if(f) openFile(f); });
   $('#saveBtn').addEventListener('click',exportMdash);
-  $('#tuneBtn').addEventListener('click',(e)=>{ if(e.shiftKey && TUNE){ applyTune(null); localStorage.removeItem('mecu.tune'); renderAll(); toast('Tune names removed'); return; } const f=$('#tuneIn'); f.value=''; f.click(); });
+  $('#tuneBtn').addEventListener('click',(e)=>{ if(e.shiftKey && TUNE){ removeTune(); return; } if(TUNE){ showTune(); return; } const f=$('#tuneIn'); f.value=''; f.click(); });
   $('#tuneIn').addEventListener('change',()=>{ const f=$('#tuneIn').files[0]; if(f) importTuneFile(f); });
   $('#themeName').addEventListener('change',()=>{ if(!doc) return; pushUndo(); doc.name=$('#themeName').value.trim()||'My Dash'; scheduleSave(); });
   for(const b of $('#orientSeg').children) b.addEventListener('click',()=>{ orient=+b.dataset.o; scrIdx=0; sel=[]; renderAll(); });
@@ -1765,6 +1796,7 @@ function modal(html, buttons){ const box=$('#modalBox'); box.innerHTML=html; con
   $('#snapBtn').addEventListener('click',()=>{ snapOn=!snapOn; $('#snapBtn').classList.toggle('on',snapOn); status(snapOn?'Snapping on':'Snapping off (hold Shift while dragging to bypass temporarily)'); });
   $('#undoBtn').addEventListener('click',undo); $('#redoBtn').addEventListener('click',redo);
   $('#helpBtn').addEventListener('click',showHelp);
+  $('#bugBtn').addEventListener('click',showBugReport);
   $('#simBtn').addEventListener('click',simToggleOpen);
   $('#simKey').addEventListener('click',()=>{ SIM.key=!SIM.key; if(!SIM.key){ SIM.mode='off'; SIM.auto=false; SIM.phase=0; } simUI(); });
   $('#simStart').addEventListener('click',simStart);
@@ -1799,17 +1831,162 @@ async function openFile(f){
   }catch(e){ console.error(e); toast(e.message||String(e)); }
 }
 function showHelp(){
+  const nCh=DATA.channels.length;
+  const chP = hasMdashData()
+    ? `<p><b>Channels:</b> MDash's channel list is loaded (${nCh} channels, with names and units). Double-click a widget, or use its Channel field, to pick what it shows: type to search. To refresh the list, click <b>Channels ✓</b> and load a newer classic MDash 1.x APK.</p>`
+    : `<p><b>Channels:</b> each widget shows one ECU channel. The names and units come from your copy of the <b>classic MDash 1.x</b> Android app: click <b>Load channels</b> (or drop the .apk on the page) once and it's remembered in this browser. MDash 2's APK doesn't include the list, but uses the same channel numbers. Without it, channels show as numbers, but layouts still work.</p>`;
   modal(`<h2>How this works</h2>
-  <p>Build your dashboard here, click <b>Save .mdash</b>, copy the file to your phone, then in <b>MDash 2</b> open <b>Settings → Advanced → Import</b> and pick it. Importing replaces the pages on the phone, so export your current layout first if you want to keep it. You don't need the ECU connected.</p>
+  <p>Build your dashboard here and click <b>Save .mdash</b>. Copy the file to your phone, then in <b>MDash 2</b> open the menu → <b>App settings</b> → <b>Backup</b> → <b>Export / Import</b> → <b>Import</b> and pick it. <b>Importing replaces all the layouts on the phone</b>, so tap <b>Export</b> first if you want to keep them. You don't need the ECU connected.</p>
   <p><b>Pages:</b> landscape and portrait pages are separate; MDash shows the set that matches how you hold the phone. ★ marks the page MDash opens on. With nothing selected, the right panel edits the page (name, background) and can copy it to the other orientation.</p>
   <p><b>Canvas:</b> click to select · Shift-click or drag a box for several · drag to move (pink guides snap to edges and centres, hold Shift to skip snapping) · handles resize (round gauges stay square, Shift toggles) · double-click a widget to choose its channel. Sizes and positions are in dp, the units MDash uses.</p>
   <p><b>Keys:</b> <span class="kbd">←↑→↓</span> nudge 1 dp (Shift = 10 dp) · <span class="kbd">Ctrl+D</span> duplicate · <span class="kbd">Ctrl+C/V</span> copy/paste (also across pages) · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl+Z/Y</span> undo/redo · <span class="kbd">Ctrl+S</span> save.</p>
-  <p><b>Channels:</b> click <b>Load MDash APK</b> (or drop the .apk on the page) once to get MDash's channel names and units. Without it channels show as numbers, but layouts still work.</p>
+  ${chP}
   <p><b>Your car:</b> click <b>Import tune</b> and pick your MTune file (.MaxxECU-save). The channel picker then lists your own inputs and outputs (e.g. "OilFan" for GPO 25) at the top. MDash itself gets these names from the ECU, so this only changes what you see here.</p>
+  <p><b>Tune settings:</b> once a tune is loaded, click the <b>Tune</b> button, or <b>Tune settings for this channel</b> on a selected widget. It shows how the tune sets up that channel, which outputs and warnings switch on it and at what values, next to the widget's own settings. Use it to see why a gauge or light doesn't do what you expect. <b>Outputs &amp; warnings</b> lists every GPO rule and warning limit, and <b>All settings</b> searches the whole tune.</p>
   <p><b>Run:</b> click <b>▶ Run</b> to drive the dash with a simulated engine. Turn the key, start it, blip the throttle (hold <span class="kbd">Space</span>) or let <b>Drive cycle</b> run through the gears. The fault buttons check your warning lights. With your tune imported it uses the tune's rev limiter, gear ratios, shift-light points, fan temperatures, warning system and GPO output rules.</p>
   <p><b>Screen size:</b> pick the device that matches your phone. MDash rescales a layout made for another size, so it still works, but matching sizes keeps it exact.</p>
   <p><b>Preview:</b> widgets are drawn to look like MDash 2's, but it's an approximation: check the result on the phone.</p>
-  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Got it',null,true]]);
+  <p><b>Found a bug?</b> Click <b>Report a bug</b> below (or the 🐞 button in the toolbar) to open a ready-filled issue on GitHub.</p>
+  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Report a bug',()=>{ setTimeout(showBugReport,0); }],['Got it',null,true]], true);
+}
+
+/* ====================================================================
+   Tune viewer: read the MTune file's settings, to see why a gauge or light
+   behaves the way it does. All local: the settings stay in this browser.
+   ==================================================================== */
+let TUNE_KV=null;   // Map: setting name → value, kept in IndexedDB ('tune.kv')
+const GPO_OP=['=','≠','>','<','≤','≥','> (with hysteresis)'];
+// Well-known channels → the tune settings that act on them (matched on the MDash channel name)
+const TV_RELATED=[
+  [/^Coolant temp/i, /^(CLTSensor |Fan Ctrl |Warning CLT)/], [/^Intake air temp/i, /^(IATSensor |Warning IAT)/],
+  [/^RPM$/i, /^(Revlimit |Shiftlight |Warning RPM)/], [/^Battery voltage/i, /^Warning VBat/], [/^(MAP|Manifold)/i, /^(Warning MAP|MAP Sensor)/],
+  [/^Lambda/i, /^(Warning Lambda|Lambda Sensor)/], [/^EGT/i, /^Warning EGT/], [/^TPS|^Throttle position/i, /^TPS /], [/^(Injector )?Duty/i, /^Warning Duty/],
+  [/^Gear|^VSS/i, /^(VSS |Gear )/], [/^Fuel pressure/i, /^(Fuel pressure|FuelPressure)/i], [/^Oil pressure|^Engine Oil Pressure/i, /^(Oil ?Pressure|OilPress)/i],
+  [/^Warning( system)? level|^WarnSys/i, /^WarnSys /]];
+function removeTune(){ applyTune(null); TUNE_KV=null; localStorage.removeItem('mecu.tune'); idbSet('tune.kv',null).catch(()=>{}); renderAll(); toast('Tune removed from this browser'); }
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tvNum(k){ const v=parseFloat(TUNE_KV&&TUNE_KV.get(k)); return isFinite(v)?v:null; }
+// A raw ECU number for a channel, shown in the channel's units (MTune stores thresholds unscaled)
+function tvVal(id, raw){ if(raw==null) return '—'; const c=CH.get(+id), sc=(c&&c.scale)||1, u=chUnit(id); const v=+(raw*sc).toFixed(4);
+  return `${v}${u?' '+u:''}${sc!==1?` <span class="tag">raw ${raw}</span>`:''}`; }
+function tvCh(id){ return `<b>${esc(chName(id))}</b> <span class="tag">#${id}</span>`; }
+// The tune settings that set up the input behind a channel, e.g. "GPO 25 …" for GPO out 25
+function tvPrefixFor(idx){ const c=CH.get(+idx); if(!c) return null;
+  for(const [re,fn] of TUNE_RULES){ const m=re.exec(c.raw); if(!m) continue; const nk=fn(m)[0];
+    return nk.replace(/\s+(TextName|Textname|UserName|Name)(?=\s|$)/,'').trim(); }
+  return null; }
+function tvGpoRules(){ const out=[]; if(!TUNE_KV) return out;
+  for(let i=1;i<=40;i++){ if(!TUNE_KV.has(`GPO ${i} In A ID`)) continue;
+    const conds=[]; for(const L of 'ABCDE'){ const id=tvNum(`GPO ${i} In ${L} ID`); if(id>0) conds.push({L,id,op:tvNum(`GPO ${i} In ${L} Op`)||0,cmp:tvNum(`GPO ${i} In ${L} Compare`)||0,hys:tvNum(`GPO ${i} In ${L} Hysteresis`)||0}); }
+    out.push({i, name:(TUNE_KV.get(`GPO ${i} Textname`)||'').trim(), on:TUNE_KV.get(`GPO ${i} Enable`)!=='0', conds, final:tvNum(`GPO ${i} Final Op`)||0,
+      invert:TUNE_KV.get(`GPO ${i} Output Invert`)==='1', onDelay:tvNum(`GPO ${i} On Delay`)||0, offDelay:tvNum(`GPO ${i} Off Delay`)||0}); }
+  return out; }
+function tvWarnSys(){ const out=[]; if(!TUNE_KV) return out; const used=tvNum('WarnSys UsedCHs')||0;
+  for(let i=1;i<=used;i++){ const id=tvNum(`WarnSys CH${i} Index`); if(id>0) out.push({i,id,l1:tvNum(`WarnSys CH${i} Level1`),l2:tvNum(`WarnSys CH${i} Level2`),high:TUNE_KV.get(`WarnSys CH${i} LowHigh`)==='1',cut:TUNE_KV.get(`WarnSys CH${i} CutEnable`)==='1'}); }
+  return out; }
+function tvGpoHtml(g, hl){
+  const gpoCh=[...CH.values()].find(c=>new RegExp(`^GPO out ${g.i} \\{x\\}$`).test(c.raw));
+  const conds=g.conds.map(c=>`<div class="rule">${c.L}: ${c.id==hl?'<mark>':''}${tvCh(c.id)}${c.id==hl?'</mark>':''} ${esc(GPO_OP[c.op]||'op '+c.op)} ${tvVal(c.id,c.cmp)}${c.hys?` <span class="tag">hysteresis ${tvVal(c.id,c.hys)}</span>`:''}</div>`).join('')||'<div class="rule hint">No conditions set</div>';
+  return `<div class="card ${g.on&&g.conds.length?'':'off'}"><b>GPO ${g.i}${g.name?' · '+esc(g.name):''}</b>${gpoCh?` <span class="tag">MDash channel #${gpoCh.i}</span>`:''}${g.on?'':' <span class="tag">disabled</span>'}
+    ${g.conds.length>1?`<span class="tag">on when ${g.final===1?'ANY':'ALL'} conditions are true${g.final>1?' (Final Op '+g.final+')':''}</span>`:''}${g.invert?' <span class="tag">output inverted</span>':''}${g.onDelay||g.offDelay?` <span class="tag">delay on ${g.onDelay} / off ${g.offDelay}</span>`:''}${conds}</div>`; }
+function tvWarnHtml(w, hl){ const cmp=w.high?'above':'below';
+  return `<div class="rule">${w.id==hl?'<mark>':''}${tvCh(w.id)}${w.id==hl?'</mark>':''}: level 1 ${cmp} ${tvVal(w.id,w.l1)}, level 2 ${cmp} ${tvVal(w.id,w.l2)}${w.cut?' <span class="tag">cuts engine at level 2</span>':''}</div>`; }
+function tvTable(rows, q){ if(!rows.length) return '<p class="hint">Nothing found.</p>';
+  const hl=s=>{ s=esc(s); if(!q) return s; const i=s.toLowerCase().indexOf(q.toLowerCase()); return i<0?s:s.slice(0,i)+'<mark>'+s.slice(i,i+q.length)+'</mark>'+s.slice(i+q.length); };
+  return '<table>'+rows.map(([k,v])=>`<tr><td class="k">${hl(k)}</td><td class="v" title="${esc(String(v).length>120?v:'')}">${hl(String(v).length>160?String(v).slice(0,160)+' …':v)}</td></tr>`).join('')+'</table>'; }
+// Every channel a widget reads: the main one plus extra conditions, segments and rows
+function widgetChannels(el){ const s=new Set(); const add=v=>{ v=+v; if(v>=0&&!isNaN(v)) s.add(v); };
+  add(el.DataIndex); const st=el.Settings||{};
+  for(const k of Object.keys(st)) if(/DataIndex/.test(k)&&typeof st[k]==='number') add(st[k]);
+  for(const arr of [st.Segments, st.Rows, st.Items]) if(Array.isArray(arr)) for(const r of arr) if(r&&r.DataIndex!=null) add(r.DataIndex);
+  return [...s]; }
+function tvWidgetHtml(el){
+  const chans=widgetChannels(el); const st=el.Settings||{};
+  const own=Object.entries(st).filter(([k,v])=>k!=='$type'&&!/Color|Argb|Hex|Image|Font/.test(k)&&v!==''&&v!=null).map(([k,v])=>[k, typeof v==='object'?JSON.stringify(v):v]);
+  let h=`<h3>${esc(typeName(el))}: what the widget does</h3><p class="hint">Widget range ${el.Min} – ${el.Max}${el.CustomLabel?' · label "'+esc(el.CustomLabel)+'"':''}. Its settings:</p>${tvTable(own)}`;
+  if(!chans.length) return h+'<p class="hint">This widget doesn\'t read an ECU channel.</p>';
+  const gpos=tvGpoRules(), ws=tvWarnSys();
+  for(const id of chans){
+    const c=CH.get(id);
+    h+=`<h3>${tvCh(id)}: what the ECU does with it</h3>`;
+    if(c) h+=`<p class="hint">MDash: "${esc(c.name)}"${c.tName?` · your tune calls it "${esc(c.tName)}"`:''}${chUnit(id)?' · unit '+esc(chUnit(id)):''} · range ${c.min} – ${c.max}${c.scale&&c.scale!==1?' · ECU raw × '+c.scale:''}</p>`;
+    if(id>=10000) { h+='<p class="hint">This is one of the phone\'s own values, not an ECU channel, so the tune doesn\'t affect it.</p>'; continue; }
+    const pre=tvPrefixFor(id);
+    if(pre){ const rows=[...TUNE_KV].filter(([k])=>k===pre||k.startsWith(pre+' ')); h+=`<h4>Setup of ${esc(pre)} (${rows.length} settings)</h4>${tvTable(rows)}`; }
+    const g=gpos.filter(r=>r.conds.some(x=>x.id===id)); if(g.length) h+=`<h4>Outputs that switch on this channel</h4>`+g.map(r=>tvGpoHtml(r,id)).join('');
+    const gm=/^GPO out (\d+) \{x\}/.exec(c&&c.raw||''); if(gm){ const r=gpos.find(x=>x.i===+gm[1]); if(r) h+=`<h4>When this output turns on</h4>`+tvGpoHtml(r); }
+    const w=ws.filter(r=>r.id===id); if(w.length) h+=`<h4>Warning system${TUNE_KV.get('WarnSys Enable')==='1'?'':' <span class="tag">switched off in the tune</span>'}</h4>`+w.map(r=>tvWarnHtml(r,id)).join('');
+    const rel=TV_RELATED.filter(([re])=>re.test(c?c.name:'')).map(([,kre])=>kre);
+    if(rel.length){ const rows=[...TUNE_KV].filter(([k])=>rel.some(r=>r.test(k))&&!/Table data|Input Voltage|Output Temperature/.test(k)); if(rows.length) h+=`<h4>Related ECU settings</h4>${tvTable(rows)}`; }
+    const refs=[...TUNE_KV].filter(([k,v])=>/( ID|Index|Source|Var ID)$/i.test(k)&&+v===id&&!/^(GPO \d+ In [A-E] ID|WarnSys CH\d+ Index)$/.test(k));
+    if(refs.length) h+=`<h4>Other settings that point at channel #${id}</h4><p class="hint">Settings ending in ID or Index whose value is ${id}. Some may use a different numbering, so check them in MTune.</p>`+tvTable(refs);
+    if(!pre && !g.length && !w.length && !refs.length && !rel.length) h+='<p class="hint">No tune settings found for this channel. It may be a built-in ECU value, or it may be calculated rather than set up. Try searching under All settings.</p>';
+  }
+  return h; }
+function tvOverviewHtml(){
+  const K=(k,lab)=>TUNE_KV.has(k)?[lab||k, TUNE_KV.get(k)]:null;
+  let h=`<h3>Engine</h3>`+tvTable([K('Engine Cylcount','Cylinders'),K('Engine Volume','Volume'),K('Revlimit RPM','Rev limit (RPM)'),K('Shiftlight RPM','Shift light (RPM)'),...[1,2,3,4,5,6,7,8].map(i=>K('Shiftlight Gear '+i,`Shift light gear ${i}`)),K('Fan Ctrl Temp','Fan on (°C)'),K('Fan Ctrl Temp2','Fan 2 on (°C)'),K('Fan Ctrl Hysteresis','Fan hysteresis')].filter(Boolean));
+  h+=`<h3>Warning limits</h3>`+tvTable([...TUNE_KV].filter(([k])=>/^Warning /.test(k)));
+  const ws=tvWarnSys(); h+=`<h3>Warning system ${TUNE_KV.get('WarnSys Enable')==='1'?'<span class="tag">on</span>':'<span class="tag">off</span>'}</h3>`+(ws.length?ws.map(w=>tvWarnHtml(w)).join(''):'<p class="hint">No channels set up.</p>');
+  const g=tvGpoRules(); const used=g.filter(r=>r.conds.length||r.name);
+  h+=`<h3>GPO outputs (${used.length} set up)</h3>`+(used.length?used.map(r=>tvGpoHtml(r)).join(''):'<p class="hint">None set up.</p>');
+  return h; }
+async function showTune(tab){
+  if(!TUNE){ toast('Import a tune first.'); return; }
+  if(!TUNE_KV){ try{ const o=await idbGet('tune.kv'); if(o) TUNE_KV=new Map(o); }catch(e){} }
+  const el=sel.length===1?items()[sel[0]]:null; tab=tab||(el?'widget':'overview');
+  modal(`<h2>Tune: ${esc(TUNE.file)}</h2><p class="hint">${esc(TUNE.ecu)} · firmware ${esc(TUNE.fw)} · saved ${esc(TUNE.edited)}. Read only: change settings in MTune. This stays in your browser.</p>
+   <div class="tv-tabs"><button data-t="widget" ${el?'':'disabled title="Select a widget first"'}>Selected widget</button><button data-t="overview">Outputs &amp; warnings</button><button data-t="all">All settings</button><span class="grow" style="flex:1"></span><input type="text" id="tvQ" placeholder="Search settings…" style="width:240px"></div>
+   <div class="tv" id="tvBody"></div>`,
+   [['Remove tune',()=>{ if(confirm('Remove the tune from this browser? Channel names go back to MDash\'s own.')) removeTune(); else return false; }],['Load another tune…',()=>{ const f=$('#tuneIn'); f.value=''; f.click(); }],['Close',null,true]], 'xl');
+  const body=$('#tvBody'), q=$('#tvQ');
+  const show=t=>{ tab=t; for(const b of document.querySelectorAll('.tv-tabs button')) b.classList.toggle('on',b.dataset.t===t);
+    if(!TUNE_KV){ body.innerHTML='<p>This browser only has the tune\'s channel names. Click <b>Load another tune…</b> and pick the tune again to see its settings.</p>'; return; }
+    if(t==='widget'&&el) body.innerHTML=tvWidgetHtml(el);
+    else if(t==='overview') body.innerHTML=tvOverviewHtml();
+    else { const s=q.value.trim().toLowerCase(); const rows=[...TUNE_KV].filter(([k,v])=>!s||k.toLowerCase().includes(s)||String(v).toLowerCase()===s||String(v).toLowerCase().includes(s)&&s.length>2);
+      body.innerHTML=`<p class="hint">${rows.length} of ${TUNE_KV.size} settings${rows.length>500?' (showing the first 500: search to narrow it down)':''}. Values are raw MTune numbers.</p>`+tvTable(rows.slice(0,500), q.value.trim()); } };
+  for(const b of document.querySelectorAll('.tv-tabs button')) b.addEventListener('click',()=>show(b.dataset.t));
+  let qt=null; q.addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(()=>show('all'),150); });
+  show(tab);
+}
+
+/* ====================================================================
+   Bug report: fills in a GitHub issue form (.github/ISSUE_TEMPLATE/bug_report.yml)
+   and opens it in a new tab. Nothing is sent from here; the user reviews and
+   submits it on GitHub. No tune names or channel names go in it, only numbers.
+   ==================================================================== */
+const ISSUE_REPO='goat-offroad/mdash-layout-editor';
+function bugEnvText(withLayout){
+  const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
+  const L=[`Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
+    `MDash channel list: ${hasMdashData()?DATA.channels.length+' channels'+(DATA.version?' (v'+DATA.version+')':''):'not loaded'}`, `Tune loaded: ${TUNE?'yes':'no'}`];
+  if(withLayout && doc){
+    const cnt={}; for(const p of doc.pages) for(const w of p.Widgets||[]) { const n=wtOf(w).name; cnt[n]=(cnt[n]||0)+1; }
+    L.push(`Layout: ${doc.pages.filter(p=>!(p.Orientation|0)).length} landscape + ${doc.pages.filter(p=>p.Orientation|0).length} portrait pages, ${Object.keys(doc.images||{}).length} images`);
+    L.push('Widgets: '+(Object.entries(cnt).map(([k,v])=>`${k} ×${v}`).join(', ')||'none'));
+  }
+  if(ERRS.length) L.push('Recent errors:\n'+ERRS.map(e=>'  '+e).join('\n'));
+  return L.join('\n');
+}
+function showBugReport(){
+  modal(`<h2>Report a bug</h2>
+  <p>This fills in a bug report on GitHub and opens it in a new tab, where you can check it and press <b>Create</b>. You need a free GitHub account. Nothing is sent until you submit it there.</p>
+  <label class="blk" for="bgTitle">Short title</label><input type="text" id="bgTitle" placeholder="e.g. Clock widget won't import">
+  <label class="blk" for="bgWhat">What happened?</label><textarea id="bgWhat" placeholder="What you did, and what went wrong. Include any error MDash showed."></textarea>
+  <label class="blk" for="bgExp">What did you expect?</label><textarea id="bgExp" style="min-height:44px"></textarea>
+  <label class="blk" for="bgMd">MDash version on the phone (and the phone model)</label><input type="text" id="bgMd" placeholder="e.g. 2.0.0 beta, Pixel 8">
+  <label class="blk"><input type="checkbox" id="bgLay" checked> Include a summary of this layout (widget types and counts, no names)</label>
+  <pre id="bgEnv"></pre>
+  <p class="hint">Layout problems are much easier to fix with the file: click <b>Save .mdash</b>, then drag it into the GitHub issue. <b>Don't attach your tune file</b>: it contains your ECU's serial number.</p>`,
+  [['Cancel',null],['Save .mdash',()=>{ exportMdash(); return false; }],['Open on GitHub',()=>{
+    const t=$('#bgTitle').value.trim(), what=$('#bgWhat').value.trim();
+    if(!t||!what){ toast('Add a title and say what happened.'); return false; }
+    const q=new URLSearchParams({template:'bug_report.yml', labels:'bug', title:t.slice(0,200), what:what.slice(0,3000), expected:$('#bgExp').value.trim().slice(0,1000), mdash:$('#bgMd').value.trim().slice(0,200), env:bugEnvText($('#bgLay').checked)});
+    window.open(`https://github.com/${ISSUE_REPO}/issues/new?`+q.toString(),'_blank','noopener');
+  },true]], true);
+  const upd=()=>{ $('#bgEnv').textContent=bugEnvText($('#bgLay').checked); }; upd(); $('#bgLay').addEventListener('change',upd);
+  setTimeout(()=>$('#bgTitle').focus(),0);
 }
 
 /* ====================================================================
