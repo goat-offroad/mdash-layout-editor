@@ -15,7 +15,7 @@ It runs in your web browser. There's nothing to install and no account to make, 
 ## Quick start
 
 1. **[Open the editor](https://goat-offroad.github.io/mdash-layout-editor/)** in Chrome or Edge on a computer.
-2. **Load channels:** click **Load channels** and pick the classic MDash 1.x app's APK file (see [Getting the channel list](#getting-the-channel-list)). You only do this once. It gives the editor the ECU's channel names and units.
+2. **Load channels:** click **Load channels** and pick `ecuRealtimeDataDefinitions.xml` in your MTune folder (see [Getting the channel list](#getting-the-channel-list)). You only do this once. It gives the editor the ECU's channel names and units.
 3. **Import your tune** (optional): click **Import tune** and pick your MTune file (`.MaxxECU-save`). Channels then show the names you gave them, e.g. "OilFan" instead of "GPO out 25".
 4. **Pick your phone's screen** from the list in the toolbar, so the page is the same size as on your phone.
 5. **Build your dash:** start from **New… → Street starter** or a blank layout. Click a widget type on the left to add it, drag it into place, and set its channel and options on the right. Press **▶ Run** to watch it work.
@@ -40,10 +40,16 @@ It runs in your web browser. There's nothing to install and no account to make, 
 
 ## Getting the channel list
 
-The editor doesn't include any of MaxxECU's files, so it reads the channel names and units from your own copy of the **classic MDash 1.x** Android app (its `.apk` file). Click **Load channels** and pick the file. The browser remembers it, so you only do this once.
+The editor doesn't include any of MaxxECU's files, so it reads the channel names and units from **your own copy of MTune**, which every MaxxECU owner has. Click **Load channels** and pick this file:
 
-- **MDash 2's APK won't work:** it doesn't contain the channel list. MDash 2 uses the same channel numbers as 1.x, so the 1.x list is right for MDash 2 layouts.
-- **Without it** you can still build layouts, but channels show as numbers, and tune names don't appear.
+```
+C:\Program Files (x86)\MaxxECU MTune\ecuRealtimeDataDefinitions.xml
+```
+
+The browser remembers it, so you only do this once. After you update MTune, load it again to pick up any new channels.
+
+- **No MTune on this computer?** Copy that one file from a computer that has it. You can still build layouts without it, but channels show as numbers and tune names don't appear.
+- **The classic MDash 1.x APK** works too, if you have it. MDash 2's APK doesn't contain the channel list.
 - The file is only read on your computer. Nothing is uploaded.
 
 ## Troubleshooting

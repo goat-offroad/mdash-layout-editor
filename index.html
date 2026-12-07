@@ -266,7 +266,7 @@ footer .grow{flex:1}
 <input type="file" id="fileIn" accept=".mdash,.mecu" hidden>
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
 <input type="file" id="tuneIn" accept=".MaxxECU-save,.maxxecu-save,.xml" hidden>
-<input type="file" id="apkIn" accept=".apk,.json" hidden>
+<input type="file" id="apkIn" accept=".xml,.apk,.json" hidden>
 
 <script>/*__DATA__*/</script>
 <script>
@@ -444,8 +444,8 @@ async function readMdashApk(buf){
   const z=zipIndex(buf);
   if(!z['assets/rtdata.json']){
     if(Object.keys(z).some(k=>/libassembly-store\.so$|^assets\/widgets\.json$/.test(k))||!Object.keys(z).some(k=>/^lib\//.test(k)))
-      throw new Error('That looks like the MDash 2 app, which doesn\'t include the channel list. Load the classic MDash 1.x APK instead: its channel numbers are the same as MDash 2\'s.');
-    throw new Error('No MDash channel list in that APK. Load the classic MDash 1.x app\'s APK.'); }
+      throw new Error('That looks like the MDash 2 app, which doesn\'t include the channel list. Load MTune\'s ecuRealtimeDataDefinitions.xml instead (in C:\\Program Files (x86)\\MaxxECU MTune).');
+    throw new Error('No MDash channel list in that APK. Load MTune\'s ecuRealtimeDataDefinitions.xml instead (in C:\\Program Files (x86)\\MaxxECU MTune).'); }
   const rt=JSON.parse(new TextDecoder().decode(await zipRead(buf, z['assets/rtdata.json'])).replace(/^﻿/,''));
   const channels=rtChannels(rt), themes={};
   if(z['assemblies/assemblies.blob']){
@@ -464,6 +464,21 @@ async function readMdashApk(buf){
   }
   return {version:String(rt.Version||''), channels, themes};
 }
+// MTune's own channel list: ecuRealtimeDataDefinitions.xml in the MTune install folder (Windows-1252 XML).
+// Same channel numbers, units, scales and lookups as MDash's list, plus newer channels.
+function mtuneChannels(buf){
+  const d=new DOMParser().parseFromString(new TextDecoder('windows-1252').decode(buf),'application/xml');
+  if(d.getElementsByTagName('parsererror').length || d.documentElement.tagName!=='ECURealtimeDataDefinitions') return null;
+  const groups={}, dev=new Set();
+  for(const g of d.getElementsByTagName('ECURealtimeGroupDesc')){ groups[g.getAttribute('groupID')]=g.getAttribute('name'); if(g.getAttribute('devData')==='true') dev.add(g.getAttribute('groupID')); }
+  const out=[], seen=new Set();
+  for(const e of d.getElementsByTagName('ECURealtimeDataItem')){
+    const a=k=>e.getAttribute(k), gid=e.parentNode&&e.parentNode.getAttribute&&e.parentNode.getAttribute('groupID'), i=+a('index');
+    if(!(i>=0) || seen.has(i) || a('hide')==='true' || a('devData')==='true' || dev.has(gid)) continue; seen.add(i);
+    out.push([i, a('name')||('#'+i), a('unit')||'', a('minValue')!=null?+a('minValue'):0, a('maxValue')!=null?+a('maxValue'):0, groups[gid]||'Other', a('lookup')||'', +a('scale')||1]);
+  }
+  return out.sort((x,y)=>x[0]-y[0]);
+}
 function rtChannels(rt){
   const groups={}; for(const g of rt.rtdataGroups||[]) groups[g.GroupID]=g.GroupName;
   return (rt.rtdata||[]).map(c=>[+c.Index, String(c.Name), String(c.Unit??''), +c.MinValue, +c.MaxValue, groups[c.Group]||'Other', String(c.lookupTableStr??''), +c.Scale||1]);
@@ -477,6 +492,8 @@ async function importMdashFile(f){
   try{
     let d;
     if(/\.json$/i.test(f.name)){ const rt=JSON.parse((await f.text()).replace(/^﻿/,'')); d={version:String(rt.Version||''), channels:rtChannels(rt), themes:DATA.themes}; }
+    else if(/\.xml$/i.test(f.name)){ const ch=mtuneChannels(await f.arrayBuffer()); if(!ch) throw new Error('That XML isn\'t MTune\'s channel list. Pick ecuRealtimeDataDefinitions.xml from your MTune folder (usually C:\\Program Files (x86)\\MaxxECU MTune).');
+      d={version:'MTune '+new Date(f.lastModified).toISOString().slice(0,10), source:'mtune', channels:ch, themes:{}}; }
     else d=await readMdashApk(await f.arrayBuffer());
     if(!d.channels.length) throw new Error('No channels found in '+f.name+'.');
     d.themes={};   // MDash 1 themes aren't used for MDash 2 layouts
@@ -488,14 +505,16 @@ async function importMdashFile(f){
   }catch(e){ console.error(e); toast(e.message||String(e)); }
 }
 function updateApkBtn(){ const b=$('#apkBtn'); if(!b) return;
-  if(hasMdashData()){ b.textContent='Channels ✓'; b.title=`Channel names and units: ${DATA.channels.length} channels${DATA.version?` (MDash channel data ${DATA.version})`:''}.\nClick to load them again from a newer classic MDash 1.x APK.`; b.classList.add('on'); }
-  else { b.textContent='Load channels'; b.title='Get the ECU channel names and units from your copy of the classic MDash 1.x Android app (.apk). MDash 2\'s own APK doesn\'t include them, but uses the same channel numbers.'; b.classList.remove('on'); } }
+  if(hasMdashData()){ b.textContent='Channels ✓'; b.title=`Channel names and units: ${DATA.channels.length} channels${DATA.version?` (${/^MTune/.test(DATA.version)?'':'MDash channel data '}${DATA.version})`:''}.\nClick to load them again, e.g. after updating MTune: pick ecuRealtimeDataDefinitions.xml in your MTune folder.`; b.classList.add('on'); }
+  else { b.textContent='Load channels'; b.title='Get the ECU channel names and units from MTune: pick ecuRealtimeDataDefinitions.xml in your MTune folder (usually C:\\Program Files (x86)\\MaxxECU MTune).'; b.classList.remove('on'); } }
 function showWelcome(){
   modal(`<h2>Welcome</h2>
   <p>This editor builds dashboard layouts for <b>MDash 2</b>, the MaxxECU phone app, and saves them as <b>.mdash</b> files you import on the phone.</p>
-  <p>It doesn't ship any of MaxxECU's files, so channel names and units come from <b>your own copy of the classic MDash 1.x app</b> (the Android <b>.apk</b> file). MDash 2's APK doesn't include the channel list, but MDash 2 uses the same channel numbers. Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
-  <p class="hint">No APK? You can still build layouts, but channels show as numbers.</p>`,
-  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load channels (MDash 1.x APK)…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
+  <p>It doesn't ship any of MaxxECU's files, so the ECU's channel names and units come from <b>your own copy of MTune</b>. Click <b>Load channels</b> and pick this file in your MTune folder:</p>
+  <p><b>ecuRealtimeDataDefinitions.xml</b><br><span class="hint">usually in C:\\Program Files (x86)\\MaxxECU MTune</span></p>
+  <p>Load it once and it's remembered in this browser. Nothing is uploaded: the file is read on your computer only.</p>
+  <p class="hint">No MTune on this computer? You can still build layouts, but channels show as numbers.</p>`,
+  [['Later',()=>{ showHelp(); return false; }],['Open a .mdash…',()=>{ $('#openBtn').click(); }],['Load channels…',()=>{ const f=$('#apkIn'); f.value=''; f.click(); },true]]);
 }
 
 /* ====================================================================
@@ -1812,7 +1831,7 @@ function modal(html, buttons, wide){ const box=$('#modalBox'); box.innerHTML=htm
   $('#imgAdd').addEventListener('click',()=>pickImage(()=>{}));
   window.addEventListener('resize',()=>{ if(doc){ sizeCanvas(); drawOverlay(); } });
   document.addEventListener('dragover',e=>e.preventDefault());
-  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)) importMdashFile(f); else if(/\.(mdash|mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
+  document.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return; if(/\.maxxecu-save$/i.test(f.name)) importTuneFile(f); else if(/\.apk$/i.test(f.name)||/^rtdata.*\.json$/i.test(f.name)||/^ecuRealtimeDataDefinitions.*\.xml$/i.test(f.name)) importMdashFile(f); else if(/\.(mdash|mecu|xml)$/i.test(f.name)) openFile(f); else if(/^image\//.test(f.type)) addImageFile(f).then(()=>renderImages()); });
   $('#modal').addEventListener('pointerdown',e=>{ if(e.target.id==='modal') $('#modal').classList.remove('show'); });
 })();
 function fillNewSel(){ const ns=$('#newSel'); while(ns.options.length>1) ns.remove(1);
@@ -1833,8 +1852,8 @@ async function openFile(f){
 function showHelp(){
   const nCh=DATA.channels.length;
   const chP = hasMdashData()
-    ? `<p><b>Channels:</b> MDash's channel list is loaded (${nCh} channels, with names and units). Double-click a widget, or use its Channel field, to pick what it shows: type to search. To refresh the list, click <b>Channels ✓</b> and load a newer classic MDash 1.x APK.</p>`
-    : `<p><b>Channels:</b> each widget shows one ECU channel. The names and units come from your copy of the <b>classic MDash 1.x</b> Android app: click <b>Load channels</b> (or drop the .apk on the page) once and it's remembered in this browser. MDash 2's APK doesn't include the list, but uses the same channel numbers. Without it, channels show as numbers, but layouts still work.</p>`;
+    ? `<p><b>Channels:</b> MDash's channel list is loaded (${nCh} channels, with names and units). Double-click a widget, or use its Channel field, to pick what it shows: type to search. After updating MTune, click <b>Channels ✓</b> and load its channel file again to pick up new channels.</p>`
+    : `<p><b>Channels:</b> each widget shows one ECU channel. The names and units come from MTune: click <b>Load channels</b> and pick <b>ecuRealtimeDataDefinitions.xml</b> in your MTune folder (usually C:\\Program Files (x86)\\MaxxECU MTune), or drop it on the page. It's remembered in this browser. Without it, channels show as numbers, but layouts still work.</p>`;
   modal(`<h2>How this works</h2>
   <p>Build your dashboard here and click <b>Save .mdash</b>. Copy the file to your phone, then in <b>MDash 2</b> open the menu → <b>App settings</b> → <b>Backup</b> → <b>Export / Import</b> → <b>Import</b> and pick it. <b>Importing replaces all the layouts on the phone</b>, so tap <b>Export</b> first if you want to keep them. You don't need the ECU connected.</p>
   <p><b>Pages:</b> landscape and portrait pages are separate; MDash shows the set that matches how you hold the phone. ★ marks the page MDash opens on. With nothing selected, the right panel edits the page (name, background) and can copy it to the other orientation.</p>
