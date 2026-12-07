@@ -81,6 +81,8 @@ Everything happens in your browser. Your layouts, the MDash APK and your tune ar
 
 The whole editor is one file, `index.html`: plain JavaScript and SVG, with no build step and no dependencies. The `.mdash` format is described in [docs/mdash-format.md](docs/mdash-format.md).
 
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). To release, bump `APP_VERSION` in `index.html`, add the version to the changelog, merge to `main`, then tag it (`vX.Y.Z`) and publish a GitHub release.
+
 Pull requests are welcome. Please don't commit any files from the MDash app or MTune: no APKs, no extracted channel lists, no tunes and no images from the app.
 
 ## License

@@ -2573,7 +2573,8 @@ function showHelp(){
   <p><b>Screen size:</b> pick the device that matches your phone. MDash rescales a layout made for another size, so it still works, but matching sizes keeps it exact.</p>
   <p><b>Preview:</b> widgets are drawn to look like MDash 2's, but it's an approximation: check the result on the phone.</p>
   <p><b>Found a bug?</b> Click <b>Report a bug</b> below (or the 🐞 button in the toolbar) to open a ready-filled issue on GitHub.</p>
-  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>`, [['Report a bug',()=>{ setTimeout(showBugReport,0); }],['Take the setup tour',()=>{ setTimeout(()=>startTour(0),0); }],['Got it',null,true]], true);
+  <p class="hint">Your work autosaves in this browser. Use Save .mdash to keep a real copy.</p>
+  <p class="hint">Version ${APP_VERSION} · <a href="https://github.com/${ISSUE_REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a></p>`, [['Report a bug',()=>{ setTimeout(showBugReport,0); }],['Take the setup tour',()=>{ setTimeout(()=>startTour(0),0); }],['Got it',null,true]], true);
 }
 
 /* ====================================================================
@@ -2806,9 +2807,10 @@ window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
    submits it on GitHub. No tune names or channel names go in it, only numbers.
    ==================================================================== */
 const ISSUE_REPO='goat-offroad/mdash-layout-editor';
+const APP_VERSION='1.3.0';   // keep in step with CHANGELOG.md and the release tag
 function bugEnvText(withLayout){
   const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
-  const L=[`Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
+  const L=[`Editor: v${APP_VERSION}`, `Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
     `MDash channel list: ${hasMdashData()?DATA.channels.length+' channels'+(DATA.version?' (v'+DATA.version+')':''):'not loaded'}`, `Tune loaded: ${TUNE?'yes':'no'}`];
   if(withLayout && doc){
     const cnt={}; for(const p of doc.pages) for(const w of p.Widgets||[]) { const n=wtOf(w).name; cnt[n]=(cnt[n]||0)+1; }
