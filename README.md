@@ -59,7 +59,7 @@ The browser remembers it, so you only do this once. After you update MTune, load
 
 | Problem | What to do |
 |---|---|
-| MDash says **"Import failed: invalid or corrupted file"** | Please [report it](#reporting-a-problem) and attach the `.mdash`. Your phone's layouts are unchanged. |
+| MDash says **"Import failed: invalid or corrupted file"** | Please [report it](#reporting-a-problem) and attach the layout, renamed to `.zip`. Your phone's layouts are unchanged. |
 | The layout is the wrong size or in the wrong place on the phone | Pick your phone's screen in the bar above the page. If it isn't listed, choose **Custom…** and enter its resolution and density. |
 | Channels show as numbers like `#61` | Load the channel list: see [Getting the channel list](#getting-the-channel-list). |
 | A gauge or light doesn't behave as expected | Select it and click **Tune settings for this channel** to compare it with your tune. |
@@ -70,7 +70,7 @@ The browser remembers it, so you only do this once. After you update MTune, load
 
 Click the **🐞** button in the editor. It fills in a bug report and opens it on GitHub, where you check it and press **Create** (you need a free GitHub account). Or [open an issue](https://github.com/goat-offroad/mdash-layout-editor/issues) directly.
 
-- **Attach the `.mdash` file** if the problem is with a layout. It makes fixing it much easier.
+- **Attach the layout** if the problem is with one. It makes fixing it much easier. GitHub doesn't accept `.mdash` files, so rename it to `.zip` first (it's the same file), or click **Save layout for GitHub** in the 🐞 dialog.
 - **Don't attach your tune file.** It contains your ECU's serial number.
 
 ## Privacy

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! The editor's 🐞 button fills most of this in for you.
-        **Please attach the `.mdash` file** if the problem is with a layout (drag it into the box below). **Don't attach your tune file**: it contains your ECU's serial number.
+        **Please attach the layout** if the problem is with one. GitHub doesn't accept `.mdash` files, so rename it to `.zip` first (it's a zip inside), or use **Save layout for GitHub** in the editor's 🐞 dialog. **Don't attach your tune file**: it contains your ECU's serial number.
   - type: textarea
     id: what
     attributes:
@@ -34,4 +34,4 @@ body:
     id: files
     attributes:
       label: Files and screenshots
-      description: Drag the .mdash file and any screenshots here.
+      description: Drag the layout (renamed from .mdash to .zip) and any screenshots here.
