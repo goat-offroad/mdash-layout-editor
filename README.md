@@ -4,6 +4,8 @@ Design dashboards for **MDash 2**, the MaxxECU phone app, on your computer. Drag
 
 ### ▶ [Open the editor](https://goat-offroad.github.io/mdash-layout-editor/)
 
+![The editor with the Street starter layout: widget types on the left, the phone-sized page in the middle, and the selected RPM gauge's settings on the right](docs/screenshot.png)
+
 It runs in your web browser. There's nothing to install and no account to make, and your files never leave your computer.
 
 > **Made for MDash 2.0**, which is in beta at the time of writing. Layouts for the old MDash 1.x (`.mecu` files) are a different format.
