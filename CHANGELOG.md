@@ -2,6 +2,12 @@
 
 All notable changes to the MDash Layout Editor. Versions follow [Semantic Versioning](https://semver.org): a new feature bumps the middle number, a fix bumps the last one. Each version is tagged in git and published as a [GitHub release](https://github.com/goat-offroad/mdash-layout-editor/releases). The editor shows its version under **?**.
 
+## [1.4.1] - 2026-12-08
+
+### Fixed
+- **Low oil pressure** now keeps oil pressure low at any rpm, under about 60 kPa (9 psi). Before, it rose with revs and passed a typical 18 psi warning above about 5,500 rpm.
+- The simulator drives cylinder head temperature (CHT) channels, a little above the coolant temperature. Before, they read the test value, about 980°C, which broke output rules that check CHT (e.g. a fan that runs only while CHT is below 200°C).
+
 ## [1.4.0] - 2026-12-08
 
 ### Added

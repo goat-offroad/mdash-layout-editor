@@ -740,7 +740,7 @@ const SIM_EXACT={61:'rpm',19:'tps',20:'map',17:'iat',18:'clt',21:'batt',5:'lambd
   499:'fuelP',247:'fuelT',89:'speed',248:'speed',249:'speed',250:'speed',251:'speed',254:'speed',255:'speed',1249:'speed',803:'speed',90:'gear',985:'gear',268:'gear',
   60:'ign',64:'duty',1180:'fuel',108:'zero',536:'warnSys',76:'rpmRate',103:'tpsRate',1217:'pump',1003:'cltP',10000:'speed',10004:'phoneBatt',10005:'conn',10009:'sats',10010:'gpsOk',10006:'test'};
 const SIM_WORDS=[[/(input voltage|freq|pwm|duty|target|error|corr|rate|trim|setpoint|checksum|count|\bactive\b)/i,null],[/fan/i,'fan'],[/oil.*press/i,'oilP'],[/oil.*temp/i,'oilT'],[/fuel.*press/i,'fuelP'],[/fuel.*temp/i,'fuelT'],[/fuel.*level/i,'fuel'],[/(trans|gearbox|diff).*temp/i,'transT'],
-  [/(coolant|water|\bclt\b|\bect\b)/i,'clt'],[/(iat|intake|air temp|charge)/i,'iat'],[/egt|exhaust/i,'egt'],[/(^|\W)(tps|throttle|app\d?|pedal)/i,'tps'],
+  [/(coolant|water|\bclt\b|\bect\b)/i,'clt'],[/(\bcht\b|cylinder head|head temp)/i,'cht'],[/(iat|intake|air temp|charge)/i,'iat'],[/egt|exhaust/i,'egt'],[/(^|\W)(tps|throttle|app\d?|pedal)/i,'tps'],
   [/lambda/i,'lambda'],[/afr/i,'afr'],[/(boost|manifold|\bmap\b)/i,'map'],[/(speed|vss)/i,'speed'],[/(batt|volt)/i,'batt']];
 const simKeyCache=new Map();
 function simKey(idx){ if(idx==null||idx==='') return null; idx=+idx; if(!(idx>=0)) return null; if(simKeyCache.has(idx)) return simKeyCache.get(idx);
@@ -754,6 +754,7 @@ function simSignal(k){ const s=SIM.s, run=SIM.mode==='running';
   switch(k){
     case 'afr': return s.lambda*14.7; case 'zero': return 0; case 'pump': return SIM.key?1:0; case 'cltP': return run?Math.min(110,(s.clt-20)*1.4):0;
     case 'fuelT': return 25+(s.clt-20)*0.15;
+    case 'cht': return s.clt+(SIM.mode==='running'?8+(s.rpm/1000)*2:0);   // cylinder head runs a little hotter than the coolant
     case 'fan': return hyst('fan', s.clt, SIMP.fan[0], SIMP.fan[2])?100:0;
     case 'fan2': return hyst('fan2', s.clt, SIMP.fan[1], SIMP.fan[2])?100:0;
     case 'warnSys': return warnLevel();
@@ -856,7 +857,7 @@ function simStep(dt){
   s.egt=toward(s.egt, running?320+rpmF*420+load*240:20, running?1.2:0.15);
   // ---- pressures and fuelling ----
   const visc=1+Math.max(0,(80-s.oilT))/120;
-  s.oilP=toward(s.oilP, running?Math.min(650,(110+s.rpm*0.075)*visc)*(F.lowoil?0.22:1):(S.mode==='cranking'?60:0), 5);
+  s.oilP=toward(s.oilP, running?(F.lowoil?Math.min(60,25+s.rpm*0.005):Math.min(650,(110+s.rpm*0.075)*visc)):(S.mode==='cranking'?60:0), 5);
   s.fuelP=toward(s.fuelP, SIM.key?400:0, 3)+(running?(Math.random()-0.5)*4:0);
   const decel=running && s.tps<2 && s.rpm>1600;
   s.map=toward(s.map, running?(decel?22:30+load*71+rpmF*3):(S.mode==='cranking'?92:101), 8);
@@ -2817,7 +2818,7 @@ window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
    submits it on GitHub. No tune names or channel names go in it, only numbers.
    ==================================================================== */
 const ISSUE_REPO='goat-offroad/mdash-layout-editor';
-const APP_VERSION='1.4.0';   // keep in step with CHANGELOG.md and the release tag
+const APP_VERSION='1.4.1';   // keep in step with CHANGELOG.md and the release tag
 function bugEnvText(withLayout){
   const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
   const L=[`Editor: v${APP_VERSION}`, `Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
