@@ -2,6 +2,14 @@
 
 All notable changes to the MDash Layout Editor. Versions follow [Semantic Versioning](https://semver.org): a new feature bumps the middle number, a fix bumps the last one. Each version is tagged in git and published as a [GitHub release](https://github.com/goat-offroad/mdash-layout-editor/releases). The editor shows its version under **?**.
 
+## [1.4.0] - 2026-12-08
+
+### Added
+- **Pressure** unit (kPa, psi or bar) in the Run bar. MDash shows pressures in the unit set under App settings → General → Units, so a layout built for psi has its gauge ranges and warning thresholds in psi. Pick the same unit here and the simulator feeds oil, fuel and manifold pressure in that unit, so a psi warning such as OIL P below 18 fires with **Low oil pressure**. The choice is remembered.
+
+### Changed
+- The Run readout shows oil pressure in the chosen unit, not always in bar.
+
 ## [1.3.1] - 2026-12-07
 
 ### Fixed

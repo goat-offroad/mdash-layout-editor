@@ -281,6 +281,7 @@ footer .grow{flex:1}
           <button id="simF_lean">Lean</button>
           <span class="sep"></span>
           <button id="simFast" title="Speed up warm-up and cool-down 20×">Fast warm-up</button>
+          <label title="Match MDash's App settings → General → Units → Pressure. Gauge ranges and warning thresholds in your layout are in this unit.">Pressure <select id="simPress"><option>kPa</option><option>psi</option><option>bar</option></select></label>
         </div>
         <div id="simRead"></div>
         <div id="simTune"></div>
@@ -716,7 +717,7 @@ function csFormat(v, f){
    Values are in MTune's usual metric units (°C, kPa, km/h).
    ==================================================================== */
 const SIM = { open:false, on:false, key:false, mode:'off', crankT:0, auto:false, phase:0, phaseT:0, liftT:0,
-  thrUser:0, thrHold:false, fast:false, faults:{overheat:false, lowoil:false, lean:false},
+  thrUser:0, thrHold:false, fast:false, press:(()=>{ try{ const p=localStorage.getItem('mdash2.simPress'); return ['kPa','psi','bar'].includes(p)?p:'kPa'; }catch(e){ return 'kPa'; } })(), faults:{overheat:false, lowoil:false, lean:false},
   s:{rpm:0,tps:0,map:101,clt:20,oilT:20,iat:24,oilP:0,fuelP:0,batt:12.5,lambda:0,lamT:1,speed:0,gear:0,ign:0,duty:0,egt:20,fuel:62,rpmRate:0,tpsRate:0,transT:20},
   last:0, raf:0, frameT:0 };
 // Engine and gearbox: from the loaded tune where it has the setting, otherwise a generic V8 with a 6-speed.
@@ -783,8 +784,14 @@ function warnLevel(){ let lvl=0; const s=SIM.s, W=SIMP.warn; if(SIM.mode!=='runn
   if(SIM.mode==='running' && ((W.clt&&s.clt>W.clt)||(W.rpm&&s.rpm>W.rpm)||(W.egt&&s.egt>W.egt)||(W.lambda&&s.tps>70&&s.lambda>W.lambda))) lvl=Math.max(lvl,1);
   return lvl; }
 // The live value of a channel, or undefined when the simulator isn't running or doesn't model it.
-function simValue(idx){ if(!SIM.on) return undefined; const k=simKey(idx); return k?simSignal(k):undefined; }
-function chValue(idx){ const v=simValue(idx); if(v!==undefined) return v; const ch=CH.get(+idx); if(!ch) return 0; let mn=ch.min,mx=ch.max; if(!(mx>mn)||mx-mn>60000){mn=0;mx=100;} return mn+(mx-mn)*preview; }
+function simRaw(idx){ if(!SIM.on) return undefined; const k=simKey(idx); return k?simSignal(k):undefined; }
+// What a widget shows: pressures in the unit picked in the bar, as MDash converts them with its Units setting.
+// The tune's own logic (outputs, warnings) keeps working in kPa through simRaw/chValue.
+const SIM_PRESS_KEYS=new Set(['oilP','fuelP','map','cltP']);
+const PRESS_UNITS={kPa:1, psi:0.1450377, bar:0.01};
+function simValue(idx){ const v=simRaw(idx); if(v===undefined) return v;
+  return SIM_PRESS_KEYS.has(simKey(idx)) ? v*(PRESS_UNITS[SIM.press]||1) : v; }
+function chValue(idx){ const v=simRaw(idx); if(v!==undefined) return v; const ch=CH.get(+idx); if(!ch) return 0; let mn=ch.min,mx=ch.max; if(!(mx>mn)||mx-mn>60000){mn=0;mx=100;} return mn+(mx-mn)*preview; }
 
 function simStep(dt){
   const S=SIM, s=S.s, F=S.faults, ts=S.fast?20:1, P=SIMP, IDLE=P.idle, LIMIT=P.revLimit;
@@ -870,7 +877,7 @@ function simLoop(){
 }
 function simReadout(){ const r=$('#simRead'); if(!r) return; const s=SIM.s;
   const g=s.gear===0?'N':s.gear; const st={off:SIM.key?'Key on':'Off',cranking:'Cranking…',running:'Running'}[SIM.mode];
-  r.textContent=`${st} · ${Math.round(s.rpm)} rpm · ${Math.round(s.speed)} km/h · gear ${g} · CLT ${s.clt.toFixed(0)}°C · oil ${(s.oilP/100).toFixed(1)} bar`; }
+  r.textContent=`${st} · ${Math.round(s.rpm)} rpm · ${Math.round(s.speed)} km/h · gear ${g} · CLT ${s.clt.toFixed(0)}°C · oil ${(s.oilP*(PRESS_UNITS[SIM.press]||1)).toFixed(SIM.press==='kPa'?0:1)} ${SIM.press}`; }
 function simSetOn(on){
   SIM.on=on; simParams(); simKeyCache.clear();
   if(on && !SIM.raf){ SIM.last=0; SIM.raf=setInterval(simLoop, 50); }   // ~20 fps
@@ -885,6 +892,7 @@ function simUI(){
   $('#simAuto').classList.toggle('on',SIM.auto);
   for(const f in SIM.faults) $('#simF_'+f).classList.toggle('on',SIM.faults[f]);
   $('#simFast').classList.toggle('on',SIM.fast);
+  $('#simPress').value=SIM.press;
   $('#simThr').disabled=SIM.auto;
   $('#simTune').textContent=simTuneSummary();
   simReadout();
@@ -2532,6 +2540,7 @@ function modal(html, buttons, wide){ const box=$('#modalBox'); box.innerHTML=htm
   const rev=$('#simRev'); rev.addEventListener('pointerdown',()=>{ SIM.thrHold=true; }); for(const ev of ['pointerup','pointerleave','pointercancel']) rev.addEventListener(ev,()=>{ SIM.thrHold=false; });
   for(const f of Object.keys(SIM.faults)) $('#simF_'+f).addEventListener('click',()=>{ SIM.faults[f]=!SIM.faults[f]; simUI(); });
   $('#simFast').addEventListener('click',()=>{ SIM.fast=!SIM.fast; simUI(); });
+  $('#simPress').addEventListener('change',e=>{ SIM.press=e.target.value; try{ localStorage.setItem('mdash2.simPress',SIM.press); }catch(_){} simUI(); if(SIM.on) simRedraw(); });
   document.addEventListener('keyup',e=>{ if(e.code==='Space') SIM.thrHold=false; });
   $('#scrAdd').addEventListener('click',()=>addPage(false)); $('#scrDup').addEventListener('click',()=>addPage(true));
   $('#scrDel').addEventListener('click',delPage); $('#scrUp').addEventListener('click',()=>movePage(-1)); $('#scrDown').addEventListener('click',()=>movePage(1));
@@ -2808,7 +2817,7 @@ window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
    submits it on GitHub. No tune names or channel names go in it, only numbers.
    ==================================================================== */
 const ISSUE_REPO='goat-offroad/mdash-layout-editor';
-const APP_VERSION='1.3.1';   // keep in step with CHANGELOG.md and the release tag
+const APP_VERSION='1.4.0';   // keep in step with CHANGELOG.md and the release tag
 function bugEnvText(withLayout){
   const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
   const L=[`Editor: v${APP_VERSION}`, `Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
