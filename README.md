@@ -34,7 +34,7 @@ It runs in your web browser. There's nothing to install and no account to make, 
 - **All the settings:** scales and ticks, colour zones, warning-light conditions, value-to-text mappings, value-table rows, shift-light zones, colours, images and shadows.
 - **Pages:** landscape and portrait pages, several of each, a startup page, backgrounds, and "copy this page to portrait".
 - **Edit what you have:** open a `.mdash` exported from MDash 2 and tidy up a layout you started on the phone.
-- **Test before the car:** **▶ Run** drives the dash with a simulated engine. Turn the key, start it, blip the throttle, or run a drive cycle through the gears. Fault buttons (overheat, low oil pressure, lean) check that your warning lights work. With your tune loaded, it uses your rev limiter, gear ratios, shift points, fan temperatures, warnings and output rules.
+- **Test before the car:** **▶ Run** drives the dash with a simulated engine. Turn the key, start it, blip the throttle, or run a drive cycle through the gears. Fault buttons (overheat, low oil pressure, lean) check that your warning lights work. Set **Pressure** to the unit your phone uses (MDash's Units setting) so pressure gauges and warnings read as they will in the car. With your tune loaded, it uses your rev limiter, gear ratios, shift points, fan temperatures, warnings and output rules.
 - **Understand your tune:** with your tune loaded, click **View tune**:
   - **Your sensors** lists every input you named in MTune with its calibration (volts → value), filter and failsafe, and the outputs and warnings it switches.
   - **Selected widget** shows what the ECU does with that widget's channel, next to the widget's own settings. Use it when a gauge or light doesn't do what you expect.
