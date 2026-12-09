@@ -2,6 +2,11 @@
 
 All notable changes to the MDash Layout Editor. Versions follow [Semantic Versioning](https://semver.org): a new feature bumps the middle number, a fix bumps the last one. Each version is tagged in git and published as a [GitHub release](https://github.com/goat-offroad/mdash-layout-editor/releases). The editor shows its version under **?**.
 
+## [1.4.2] - 2026-12-09
+
+### Fixed
+- Widgets drawn in the **Modern** gauge style now use the theme's text and line colours. Before, Text, Value → text, Value table, Bar, Clock and gauge labels and values were drawn in fixed light greys and white, so on a light theme (e.g. a white background) their text disappeared. MDash itself showed them correctly.
+
 ## [1.4.1] - 2026-12-08
 
 ### Fixed
