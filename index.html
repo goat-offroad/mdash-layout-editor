@@ -964,9 +964,9 @@ function drawScale(g, o){
   const n=Math.max(1, Math.round(o.major)||1), m=Math.max(0, Math.round(o.minor)||0);
   for(let i=0;i<=n;i++){
     const a=o.start+span*i/n;
-    if(o.majorTicks){ const [x0,y0]=polar(cx,cy,R*0.8,a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:'#f2f2f2','stroke-width':R*0.022})); }
-    if(o.labels){ const [x,y]=polar(cx,cy,R*(o.labelR||0.66),a); T(g, x, y, niceNum((o.min+(o.max-o.min)*i/n)/(o.scale||1)), R*(o.labelSize||0.115), '#e0e0e0', 'middle'); }
-    if(i<n && o.minorTicks) for(let j=1;j<=m;j++){ const b=a+span/n*j/(m+1); const [x0,y0]=polar(cx,cy,R*0.88,b), [x1,y1]=polar(cx,cy,R*0.95,b); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:'#8c8c8c','stroke-width':R*0.012})); }
+    if(o.majorTicks){ const [x0,y0]=polar(cx,cy,R*0.8,a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:TH.txt,'stroke-width':R*0.022})); }
+    if(o.labels){ const [x,y]=polar(cx,cy,R*(o.labelR||0.66),a); T(g, x, y, niceNum((o.min+(o.max-o.min)*i/n)/(o.scale||1)), R*(o.labelSize||0.115), TH.txt, 'middle'); }
+    if(i<n && o.minorTicks) for(let j=1;j<=m;j++){ const b=a+span/n*j/(m+1); const [x0,y0]=polar(cx,cy,R*0.88,b), [x1,y1]=polar(cx,cy,R*0.95,b); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:TH.dim,'stroke-width':R*0.012})); }
   }
 }
 function needle(g, cx, cy, R, deg, color, len=0.62){
@@ -990,7 +990,7 @@ function drawAnalog(g, el, w, h){
   const v=wv(el.DataIndex, o.min, o.max), t=clamp01((v-o.min)/((o.max-o.min)||1));
   if(sv(el,'ShowTargetNeedle') && sv(el,'TargetDataIndex')>=0){ const tv=wv(sv(el,'TargetDataIndex'), o.min, o.max); needle(g,cx,cy,R,o.start+(o.end-o.start)*clamp01((tv-o.min)/((o.max-o.min)||1)), hexCss(sv(el,'TargetNeedleColorHex'))||TH.green, 0.5); }
   needle(g, cx, cy, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.needle);
-  if(sv(el,'ShowValueText')!==false) T(g, cx, cy+R*0.22, valText(el.DataIndex, v, sv(el,'Format')), R*0.2, '#fff', 'middle');
+  if(sv(el,'ShowValueText')!==false) T(g, cx, cy+R*0.22, valText(el.DataIndex, v, sv(el,'Format')), R*0.2, TH.gval, 'middle');
   if(showLabel(el)) TF(g, cx, cy+R*0.42, labelOf(el), R*0.1, R*0.9, TH.glab, 'middle');
   const u=unitOf(el, sv(el,'Unit')), sc=o.scale; const ut=(sc>1?'×'+sc+' ':'')+(u||''); if(ut.trim()) TF(g, cx, cy+R*0.55, ut, R*0.075, R*0.9, TH.glab, 'middle');
   if(sv(el,'ShowInnerValue') && sv(el,'InnerDataIndex')>=0){ const iv=wv(sv(el,'InnerDataIndex')); T(g, cx, cy-R*0.3, valText(sv(el,'InnerDataIndex'), iv), R*0.1, TH.dim, 'middle'); }
@@ -1002,7 +1002,7 @@ function drawSmall(g, el, w, h){
   needle(g, cx, cy+R*0.12, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.needle, 0.55);
   const lab=[showLabel(el)?labelOf(el):'', unitOf(el, sv(el,'Unit'))].filter(Boolean).join('  ');
   TF(g, cx, cy+R*0.42, lab, R*0.12, R*1.2, TH.glab, 'middle');
-  if(sv(el,'ShowValueText')) T(g, cx, cy+R*0.66, valText(el.DataIndex, v, sv(el,'Format')), R*0.16, '#fff', 'middle');
+  if(sv(el,'ShowValueText')) T(g, cx, cy+R*0.66, valText(el.DataIndex, v, sv(el,'Format')), R*0.16, TH.gval, 'middle');
 }
 function drawHalf(g, el, w, h){
   const st=+sv(el,'StartAngle'), en=+sv(el,'EndAngle');
@@ -1012,7 +1012,7 @@ function drawHalf(g, el, w, h){
   if(!skin(g,el,cx,cy,R)) g.append(S('path',{d:`M${x0},${y0} A${R},${R} 0 1,1 ${x1},${y1} Z`, fill:'#0b0b0b', stroke:TH.ring, 'stroke-width':R*0.04, 'stroke-linejoin':'round'}));
   const o=Object.assign(dialOpts(el,cx,cy,R),{labelSize:0.1}); drawScale(g,o);
   const v=wv(el.DataIndex, o.min, o.max), t=clamp01((v-o.min)/((o.max-o.min)||1));
-  if(sv(el,'ShowValueText')!==false) T(g, cx, cy-R*0.08, valText(el.DataIndex, v, sv(el,'Format')), R*0.15, '#fff', 'middle');
+  if(sv(el,'ShowValueText')!==false) T(g, cx, cy-R*0.08, valText(el.DataIndex, v, sv(el,'Format')), R*0.15, TH.gval, 'middle');
   const lab=[showLabel(el)?labelOf(el):'', unitOf(el, sv(el,'Unit'))].filter(Boolean).join(' ');
   TF(g, cx, cy+R*0.1, lab, R*0.085, R*0.9, TH.glab, 'middle');
   needle(g, cx, cy+R*0.22, R, o.start+(o.end-o.start)*t, hexCss(sv(el,'NeedleColorHex'))||TH.needle, 0.62);
@@ -1027,7 +1027,7 @@ function drawTwin(g, el, w, h){
     const v=wv(s.DataIndex, mn, mx), t=clamp01((v-mn)/((mx-mn)||1));
     const x=cx+(left?-1:1)*R*0.33;
     TF(g, x, cy-R*0.12, s.Label||chName(s.DataIndex), R*0.075, R*0.4, TH.glab, 'middle');
-    if(sv(el,'ShowValueText')!==false) T(g, x, cy+R*0.02, valText(s.DataIndex, v), R*0.1, '#fff', 'middle');
+    if(sv(el,'ShowValueText')!==false) T(g, x, cy+R*0.02, valText(s.DataIndex, v), R*0.1, TH.gval, 'middle');
     TF(g, x, cy+R*0.14, s.Unit||chUnit(s.DataIndex), R*0.06, R*0.4, TH.glab, 'middle');
     needle(g, cx, cy, R, a0+(a1-a0)*t, TH.needle, 0.62);
   });
@@ -1048,10 +1048,10 @@ function drawLiquid(g, el, w, h){
 }
 function drawClock(g, el, w, h){
   const R=Math.min(w,h)/2, cx=w/2, cy=h/2; face(g,cx,cy,R);
-  for(let i=0;i<60;i++){ const a=i*6-90, maj=i%5===0; const [x0,y0]=polar(cx,cy,R*(maj?0.8:0.88),a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:maj?'#f2f2f2':'#8c8c8c','stroke-width':R*(maj?0.022:0.012)})); }
-  if(sv(el,'ShowNumbers')!==false) for(let i=1;i<=12;i++){ const [x,y]=polar(cx,cy,R*0.66,i*30-90); T(g,x,y,i,R*0.12,'#e0e0e0','middle'); }
+  for(let i=0;i<60;i++){ const a=i*6-90, maj=i%5===0; const [x0,y0]=polar(cx,cy,R*(maj?0.8:0.88),a), [x1,y1]=polar(cx,cy,R*0.95,a); g.append(S('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:maj?TH.txt:TH.dim,'stroke-width':R*(maj?0.022:0.012)})); }
+  if(sv(el,'ShowNumbers')!==false) for(let i=1;i<=12;i++){ const [x,y]=polar(cx,cy,R*0.66,i*30-90); T(g,x,y,i,R*0.12,TH.txt,'middle'); }
   const now=new Date(), s=now.getSeconds(), m=now.getMinutes()+s/60, hr=(now.getHours()%12)+m/60;
-  if(sv(el,'ShowDigitalTime')!==false){ const hh=sv(el,'Use24Hour')===false?((now.getHours()+11)%12+1):now.getHours(); T(g, cx, cy+R*0.38, `${hh}:${String(now.getMinutes()).padStart(2,'0')}`, R*0.13, '#ddd', 'middle'); }
+  if(sv(el,'ShowDigitalTime')!==false){ const hh=sv(el,'Use24Hour')===false?((now.getHours()+11)%12+1):now.getHours(); T(g, cx, cy+R*0.38, `${hh}:${String(now.getMinutes()).padStart(2,'0')}`, R*0.13, TH.dim, 'middle'); }
   const hand=(deg,len,wd,col)=>{ const [x,y]=polar(cx,cy,R*len,deg-90); g.append(S('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:col,'stroke-width':R*wd,'stroke-linecap':'round'})); };
   hand(hr*30, 0.45, 0.045, TH.accent); hand(m*6, 0.68, 0.03, TH.accent);
   if(sv(el,'ShowSeconds')!==false) hand(s*6, 0.78, 0.012, '#e04040');
@@ -1063,10 +1063,10 @@ function drawText(g, el, w, h){
   card(g, el, w, h, TH.accent);
   const v=wv(el.DataIndex), unit=unitOf(el, sv(el,'Unit')), txt=valText(el.DataIndex, v, sv(el,'Format'));
   const mm=sv(el,'ShowMinMax'); let top=6;
-  if(showLabel(el)){ const ls=Math.min(h*0.24, w*0.3); TF(g, 8, top+ls*0.6, labelOf(el), ls, w-16, '#c8c8c8', 'start', 500); top+=ls*1.2; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:'#333','stroke-width':1})); }
+  if(showLabel(el)){ const ls=Math.min(h*0.24, w*0.3); TF(g, 8, top+ls*0.6, labelOf(el), ls, w-16, TH.glab, 'start', 500); top+=ls*1.2; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:TH.edge,'stroke-width':1})); }
   const bottom=h-(mm?h*0.2:6), cy=(top+bottom)/2, vs=Math.min((bottom-top)*0.8, h*0.5);
   const us=vs*0.42, tw=textW(txt,vs)+(unit?textW(' '+unit,us):0), k=Math.min(1,(w-14)/Math.max(1,tw)), x0=w/2-tw*k/2;
-  T(g, x0, cy, txt, vs*k, '#fff', 'start');
+  T(g, x0, cy, txt, vs*k, TH.gval, 'start');
   if(unit) T(g, x0+textW(txt,vs)*k+us*0.3*k, cy+vs*k*0.12, unit, us*k, TH.dim, 'start');
   if(mm){ const ms=Math.min(h*0.1, 14); T(g, 8, h-ms*0.9, 'MIN --', ms, TH.dim); T(g, w-8, h-ms*0.9, 'MAX --', ms, TH.dim, 'end'); }
 }
@@ -1076,12 +1076,12 @@ function drawBar(g, el, w, h){
   const unit=unitOf(el, sv(el,'Unit')), vt=valText(el.DataIndex, v, sv(el,'Format'));
   const hs=Math.min(h*0.17, w*0.16), lab=showLabel(el)?labelOf(el):'';
   const line=[lab, vt+(unit?' '+unit:'')].filter(Boolean); const tot=textW(line.join(' '), hs), k=Math.min(1,(w-14)/Math.max(1,tot));
-  let x=8; if(lab){ T(g, x, h*0.24, lab, hs*0.92*k, '#cfcfcf'); x+=textW(lab+' ',hs*0.92*k); } T(g, x, h*0.24, vt+(unit?' '+unit:''), hs*k, TH.accent);
+  let x=8; if(lab){ T(g, x, h*0.24, lab, hs*0.92*k, TH.glab); x+=textW(lab+' ',hs*0.92*k); } T(g, x, h*0.24, vt+(unit?' '+unit:''), hs*k, TH.accent);
   const zones=sv(el,'Zones')||[]; let fill=TH.accent;
   for(const z of zones) if(v>=+z.From && v<=+z.To){ const c=rgbaCss(z.Color); if(c) fill=c; }
   if(sv(el,'IsVertical')){ const bx=w*0.38, bw=w*0.24, by=h*0.38, bh=h*0.44; g.append(S('rect',{x:bx,y:by,width:bw,height:bh,rx:3,fill:TH.track})); g.append(S('rect',{x:bx,y:by+bh*(1-t),width:bw,height:bh*t,rx:3,fill})); }
   else { const by=h*0.39, bh=h*0.3; g.append(S('rect',{x:8,y:by,width:w-16,height:bh,rx:3,fill:TH.track})); if(t>0) g.append(S('rect',{x:8,y:by,width:(w-16)*t,height:bh,rx:3,fill})); }
-  const ns=Math.min(h*0.17, w*0.15); T(g, 8, h*0.86, niceNum(mn), ns, '#cfcfcf'); T(g, w-8, h*0.86, niceNum(mx), ns, '#cfcfcf', 'end');
+  const ns=Math.min(h*0.17, w*0.15); T(g, 8, h*0.86, niceNum(mn), ns, TH.dim); T(g, w-8, h*0.86, niceNum(mx), ns, TH.dim, 'end');
 }
 function drawShift(g, el, w, h){
   card(g, el, w, h, TH.green);
@@ -1093,22 +1093,22 @@ function drawShift(g, el, w, h){
   leds.forEach((l,i)=>{ const p=(i+0.5)/n; const x=vert?w/2:6+(w-12)*p, y=vert?6+(h*0.72)*p:cy; g.append(S('circle',{cx:x,cy:y,r,fill:l.on?l.col:'#2a2a2a'}));
     if(!vert && i>0 && leds[i-1].zone!==l.zone){ const lx=6+(w-12)*(i/n); g.append(S('line',{x1:lx,x2:lx,y1:h*0.12,y2:h*0.66,stroke:'#444','stroke-width':1.2})); } });
   const fs=Math.min(h*0.2, w*0.12);
-  if(showLabel(el)) T(g, 8, h*0.84, labelOf(el), fs, '#cfcfcf');
-  if(sv(el,'ShowValue')!==false) T(g, w-8, h*0.84, Math.round(rpm)+' rpm', fs, '#cfcfcf', 'end');
+  if(showLabel(el)) T(g, 8, h*0.84, labelOf(el), fs, TH.glab);
+  if(sv(el,'ShowValue')!==false) T(g, w-8, h*0.84, Math.round(rpm)+' rpm', fs, TH.dim, 'end');
 }
 function drawDeviation(g, el, w, h){
   card(g, el, w, h, TH.accent);
   const a=wv(el.DataIndex), ti=sv(el,'TargetDataIndex'), tgt=ti>=0?wv(ti, ...chRange(el.DataIndex)):+(sv(el,'TargetValue')||0);
   const rng=+sv(el,'DeviationRange')||1, d=a-tgt, dec=Math.max(decimalsFor(CH.get(+el.DataIndex)),1);
   const fs=Math.min(h*0.16, w*0.12);
-  if(showLabel(el)) TF(g, 8, h*0.17, labelOf(el), fs, w-16, '#d0d0d0', 'start', 500);
+  if(showLabel(el)) TF(g, 8, h*0.17, labelOf(el), fs, w-16, TH.glab, 'start', 500);
   const l2=`A:${a.toFixed(dec)} T:${tgt.toFixed(dec)}`, dt=(d>=0?'+':'')+(sv(el,'ShowPercent')?(d/(tgt||1)*100).toFixed(0)+'%':d.toFixed(dec));
   const k=Math.min(1,(w-16)/Math.max(1,textW(l2+'  '+dt, fs))); T(g, 8, h*0.4, l2, fs*k, TH.dim); T(g, w-8, h*0.4, dt, fs*k, Math.abs(d)>rng*0.5?TH.accent:TH.green, 'end');
   const by=h*0.55, bh=h*0.2, t=Math.max(-1,Math.min(1,d/rng));
   g.append(S('rect',{x:8,y:by,width:w-16,height:bh,rx:3,fill:TH.track}));
   const mid=w/2; if(t) g.append(S('rect',{x:t>0?mid:mid+(w/2-8)*t,y:by,width:Math.abs((w/2-8)*t),height:bh,fill:Math.abs(t)>0.5?TH.accent:TH.green}));
-  g.append(S('line',{x1:mid,x2:mid,y1:by-2,y2:by+bh+2,stroke:'#888','stroke-width':1.5}));
-  const ns=Math.min(h*0.14,w*0.1); T(g, 8, h*0.88, '-'+niceNum(rng), ns, '#cfcfcf'); T(g, mid, h*0.88, '0', ns, '#cfcfcf', 'middle'); T(g, w-8, h*0.88, '+'+niceNum(rng), ns, '#cfcfcf', 'end');
+  g.append(S('line',{x1:mid,x2:mid,y1:by-2,y2:by+bh+2,stroke:TH.dim2,'stroke-width':1.5}));
+  const ns=Math.min(h*0.14,w*0.1); T(g, 8, h*0.88, '-'+niceNum(rng), ns, TH.dim); T(g, mid, h*0.88, '0', ns, TH.dim, 'middle'); T(g, w-8, h*0.88, '+'+niceNum(rng), ns, TH.dim, 'end');
 }
 function cmpInd(op, v, x){ switch(+op){ case 0: return Math.abs(v-x)<1e-4; case 1: return Math.abs(v-x)>=1e-4; case 2: return v>x; case 3: return v<x; case 4: return v>=x; case 5: return v<=x; } return false; }
 function cmpWarn(op, v, x){ switch(+op){ case 0: return v>x; case 1: return v<x; case 2: return Math.abs(v-x)<1e-4; case 3: return v>=x; case 4: return v<=x; case 5: return Math.abs(v-x)>=1e-4; } return false; }
@@ -1118,7 +1118,7 @@ function drawIndicator(g, el, w, h){
   const col=hexCss(on?sv(el,'ActiveColorHex'):sv(el,'PassiveColorHex'))||'#444';
   const sz=Math.min(w, h*0.78)*0.62/72; const p=S('path',{d:sv(el,'SymbolPath')||'M 0,-36 L 31,18 L -31,18 Z', fill:col, transform:`translate(${w/2},${h*0.42}) scale(${sz})`}); g.append(p);
   const fs=Math.min(h*0.14, w*0.13);
-  if(showLabel(el)) TF(g, 8, h*0.87, labelOf(el), fs, w*0.6, '#d0d0d0');
+  if(showLabel(el)) TF(g, 8, h*0.87, labelOf(el), fs, w*0.6, TH.glab);
   if(sv(el,'ShowValue')!==false) T(g, w-8, h*0.87, valText(el.DataIndex, v), fs, TH.dim2, 'end');
 }
 function warnState(el){
@@ -1135,16 +1135,16 @@ function drawWarning(g, el, w, h){
   const ih=h*0.68; g.append(S('rect',{x:6,y:6,width:w-12,height:ih-6,rx:5,fill:col}));
   if(on) TF(g, w/2, 3+ih/2, sv(el,'WarningText')||'', ih*0.4, w-20, '#fff', 'middle', 700);
   const fs=Math.min(h*0.17, w*0.15);
-  if(showLabel(el)) TF(g, 8, h*0.86, labelOf(el), fs, w*0.65, '#d0d0d0');
+  if(showLabel(el)) TF(g, 8, h*0.86, labelOf(el), fs, w*0.65, TH.glab);
   T(g, w-8, h*0.86, valText(el.DataIndex, v), fs, on?TH.accent:TH.green, 'end');
 }
 function drawScatter(g, el, w, h){
   card(g, el, w, h);
   const cx=w/2, cy=h/2, r=Math.min(w,h)*0.44;
-  g.append(S('line',{x1:cx-r,x2:cx+r,y1:cy,y2:cy,stroke:'#333'})); g.append(S('line',{x1:cx,x2:cx,y1:cy-r,y2:cy+r,stroke:'#333'}));
+  g.append(S('line',{x1:cx-r,x2:cx+r,y1:cy,y2:cy,stroke:TH.edge})); g.append(S('line',{x1:cx,x2:cx,y1:cy-r,y2:cy+r,stroke:TH.edge}));
   g.append(S('circle',{cx,cy,r:r*0.5,fill:'none',stroke:'#444','stroke-width':1.2}));
   g.append(S('circle',{cx,cy,r,fill:'none',stroke:TH.accent,'stroke-width':2}));
-  const fs=Math.min(w,h)*0.07; T(g, cx+fs*0.6, cy-r+fs*0.9, niceNum(+sv(el,'MaxRangeY')||2), fs, '#ccc'); T(g, cx+r-fs*0.4, cy-fs*0.9, niceNum(+sv(el,'MaxRangeX')||2), fs, '#ccc', 'end');
+  const fs=Math.min(w,h)*0.07; T(g, cx+fs*0.6, cy-r+fs*0.9, niceNum(+sv(el,'MaxRangeY')||2), fs, TH.dim); T(g, cx+r-fs*0.4, cy-fs*0.9, niceNum(+sv(el,'MaxRangeX')||2), fs, TH.dim, 'end');
   const [mnY,mxY]=chRange(el.DataIndex), [mnX,mxX]=chRange(sv(el,'DataIndexX'));
   const py=(clamp01((wv(el.DataIndex)-mnY)/((mxY-mnY)||1))-0.5)*2, px=(clamp01((wv(sv(el,'DataIndexX'))-mnX)/((mxX-mnX)||1))-0.5)*2;
   const dx=cx+px*r*0.9, dy=cy-py*r*0.9; g.append(S('circle',{cx:dx,cy:dy,r:r*0.06,fill:'none',stroke:TH.accent,'stroke-width':1.5})); g.append(S('circle',{cx:dx,cy:dy,r:r*0.025,fill:TH.accent}));
@@ -1162,35 +1162,35 @@ function drawCustom(g, el, w, h){
 function drawMapper(g, el, w, h){
   card(g, el, w, h, TH.accent);
   let top=6; const ls=Math.min(h*0.15, w*0.2);
-  if(showLabel(el)){ TF(g, 8, top+ls*0.65, labelOf(el), ls, w-16, '#cfcfcf', 'start', 600); top+=ls*1.35; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:'#333'})); }
+  if(showLabel(el)){ TF(g, 8, top+ls*0.65, labelOf(el), ls, w-16, TH.glab, 'start', 600); top+=ls*1.35; g.append(S('line',{x1:8,x2:w-8,y1:top,y2:top,stroke:TH.edge})); }
   const v=wv(el.DataIndex), maps=sv(el,'Mappings')||[];
   const hit=maps.find(m=>v>=+m.From-0.5 && v<=+m.To+0.5 && (+m.From===+m.To ? Math.round(v)===+m.From : true));
   const txt=hit?hit.Text:(sv(el,'FallbackText')??'—');
-  TF(g, w/2, (top+h)/2, txt, (h-top)*0.62, w-16, '#fff', 'middle', 500);
+  TF(g, w/2, (top+h)/2, txt, (h-top)*0.62, w-16, TH.gval, 'middle', 500);
 }
 function drawMultiValue(g, el, w, h){
   card(g, el, w, h, TH.accent);
   const rows=sv(el,'Rows')||[], fs=Math.min(h*0.11, w*0.1), mm=sv(el,'ShowMinMax')!==false;
-  TF(g, 8, h*0.12, sv(el,'Title')||labelOf(el), fs*1.05, w*0.7, '#d8d8d8', 'start', 500);
+  TF(g, 8, h*0.12, sv(el,'Title')||labelOf(el), fs*1.05, w*0.7, TH.glab, 'start', 500);
   T(g, w-8, h*0.12, sv(el,'Unit')||(rows[0]?chUnit(rows[0].DataIndex):''), fs*0.8, TH.dim, 'end');
-  g.append(S('line',{x1:8,x2:w-8,y1:h*0.21,y2:h*0.21,stroke:'#333'}));
+  g.append(S('line',{x1:8,x2:w-8,y1:h*0.21,y2:h*0.21,stroke:TH.edge}));
   const cols=mm?[['NOW',0.62],['MIN',0.8],['MAX',0.95]]:[['NOW',0.95]];
   for(const [t,x] of cols) T(g, w*x, h*0.3, t, fs*0.72, TH.dim, 'end');
   const y0=h*0.38, rh=(h-y0-4)/Math.max(1,rows.length);
-  rows.forEach((r,i)=>{ const y=y0+rh*i; if(i%2) g.append(S('rect',{x:5,y,width:w-10,height:rh,fill:'#262626',rx:3}));
-    TF(g, 10, y+rh/2, r.Label||chName(r.DataIndex), Math.min(fs, rh*0.6), w*0.42, '#d0d0d0');
-    const v=wv(r.DataIndex); T(g, w*cols[0][1], y+rh/2, SIM.on?valText(r.DataIndex,v):'–', Math.min(fs,rh*0.55), '#bbb', 'end');
-    if(mm){ T(g, w*0.8, y+rh/2, '–', Math.min(fs,rh*0.55), '#888', 'end'); T(g, w*0.95, y+rh/2, '–', Math.min(fs,rh*0.55), '#888', 'end'); } });
+  rows.forEach((r,i)=>{ const y=y0+rh*i; if(i%2) g.append(S('rect',{x:5,y,width:w-10,height:rh,fill:TH.track,rx:3}));
+    TF(g, 10, y+rh/2, r.Label||chName(r.DataIndex), Math.min(fs, rh*0.6), w*0.42, TH.glab);
+    const v=wv(r.DataIndex); T(g, w*cols[0][1], y+rh/2, SIM.on?valText(r.DataIndex,v):'–', Math.min(fs,rh*0.55), TH.gval, 'end');
+    if(mm){ T(g, w*0.8, y+rh/2, '–', Math.min(fs,rh*0.55), TH.dim2, 'end'); T(g, w*0.95, y+rh/2, '–', Math.min(fs,rh*0.55), TH.dim2, 'end'); } });
 }
 function drawSwitch(g, el, w, h){
   card(g, el, w, h, TH.accent);
   const on = el.DataIndex>=0 ? wv(el.DataIndex)>0.5 : preview>0.5;
   const fs=Math.min(h*0.15, w*0.14);
-  TF(g, w/2, h*0.17, sv(el,'SwitchName')||labelOf(el), fs, w-16, '#d0d0d0', 'middle', 500);
+  TF(g, w/2, h*0.17, sv(el,'SwitchName')||labelOf(el), fs, w-16, TH.glab, 'middle', 500);
   const pw=w-16, ph=Math.min(h*0.34, pw*0.45), py=h*0.3, r=ph/2;
   g.append(S('rect',{x:8,y:py,width:pw,height:ph,rx:r,fill:hexCss(on?sv(el,'OnColorHex'):sv(el,'OffColorHex'))||'#777'}));
   g.append(S('circle',{cx:on?8+pw-r:8+r, cy:py+r, r:r*0.85, fill:'#fff', stroke:'#666', 'stroke-width':1}));
-  T(g, w/2, h*0.84, on?(sv(el,'OnLabel')||'ON'):(sv(el,'OffLabel')||'OFF'), fs, '#d0d0d0', 'middle');
+  T(g, w/2, h*0.84, on?(sv(el,'OnLabel')||'ON'):(sv(el,'OffLabel')||'OFF'), fs, TH.dim, 'middle');
 }
 function drawImageW(g, el, w, h){
   const u=imgUrl(sv(el,'ImagePath'));
@@ -2818,7 +2818,7 @@ window.addEventListener('resize',()=>{ if(tourI>=0) tourTick(); });
    submits it on GitHub. No tune names or channel names go in it, only numbers.
    ==================================================================== */
 const ISSUE_REPO='goat-offroad/mdash-layout-editor';
-const APP_VERSION='1.4.1';   // keep in step with CHANGELOG.md and the release tag
+const APP_VERSION='1.4.2';   // keep in step with CHANGELOG.md and the release tag
 function bugEnvText(withLayout){
   const ua=navigator.userAgent, br=(ua.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)||[ua])[0].replace('Version','Safari');
   const L=[`Editor: v${APP_VERSION}`, `Browser: ${br} on ${navigator.platform||'?'}`, `Screen: ${dev.w}×${dev.h} @${dev.d}x`,
